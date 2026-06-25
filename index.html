@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>情緒抒發桶｜PurifySpace</title>
+  
+  <!-- Font Awesome 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts 質感字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;800&display=swap" rel="stylesheet">
+  
+  <!-- SheetJS 用於 Excel 匯入匯出 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary-dark: #2d3748;
+      --accent-purple: #805ad5;
+      --accent-teal: #319795;
+      --light-bg: #f7fafc;
+      --shredder-border: #cbd5e0;
+      --shredder-bg: linear-gradient(135deg, #edf2f7 0%, #e2e8f0 100%);
+      --label-border: #b794f4;
+      --label-bg: #faf5ff;
+      --text-alert: #e53e3e;
+      --neon-glow: rgba(128, 90, 213, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans TC', sans-serif;
+    }
+
+    body {
+      background-color: #edf2f7;
+      color: var(--primary-dark);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      align-items: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* 漂浮背景容器 */
+    #floating-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* 漂浮圖示 (溫和柔色調) */
+    .float-item {
+      position: absolute;
+      font-size: var(--size);
+      color: var(--color);
+      animation: floatUp var(--duration) linear infinite;
+      bottom: -80px;
+      user-select: none;
+      display: inline-block;
+    }
+
+    @keyframes floatUp {
+      0% {
+        transform: translateY(0) translateX(0) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-125vh) translateX(var(--drift)) rotate(var(--rotation));
+        opacity: 0;
+      }
+    }
+
+    /* 滿版彩砂 Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10001;
+    }
+
+    /* 主容器 */
+    .app-container {
+      width: 100%;
+      max-width: 880px;
+      background-color: rgba(255, 255, 255, 0.95);
+      border-radius: 32px;
+      box-shadow: 0 20px 50px rgba(45, 55, 72, 0.08), 0 4px 12px rgba(45, 55, 72, 0.02);
+      padding: 45px 35px;
+      margin-top: 20px;
+      margin-bottom: 40px;
+      position: relative;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    /* 標題區域 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .header-icon {
+      font-size: 2.5rem;
+      color: var(--accent-purple);
+      filter: drop-shadow(0 2px 8px var(--neon-glow));
+    }
+
+    .header-title {
+      font-size: 2.1rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      text-align: center;
+      margin-bottom: 40px;
+      font-weight: 500;
+      color: #718096;
+    }
+
+    /* 主要互動網格 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 40px;
+      align-items: center;
+      margin-bottom: 35px;
+    }
+
+    @media (max-width: 768px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+    }
+
+    /* 左側輸入表單 */
+    .form-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-label {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-box {
+      width: 100%;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 16px;
+      padding: 14px 20px;
+      font-size: 1.05rem;
+      color: var(--primary-dark);
+      background-color: #ffffff;
+      outline: none;
+      transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+
+    .input-box:focus {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 0 4px rgba(128, 90, 213, 0.15);
+      background-color: #fcfaff;
+    }
+
+    .input-box::placeholder {
+      color: #a0aec0;
+    }
+
+    /* 投入按鈕 */
+    .btn-submit {
+      width: 100%;
+      border: 2px dashed var(--accent-purple);
+      background-color: var(--label-bg);
+      color: var(--accent-purple);
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.25s ease;
+      margin-top: 10px;
+      box-shadow: 0 4px 12px rgba(128, 90, 213, 0.05);
+    }
+
+    .btn-submit:hover {
+      background-color: #f3e8ff;
+      border-color: var(--accent-purple);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(128, 90, 213, 0.15);
+    }
+
+    .btn-submit:active {
+      transform: translateY(1px);
+    }
+
+    /* ==================== 碎紙機 UI (右側) ==================== */
+    .shredder-wrapper {
+      position: relative;
+      width: 240px;
+      height: 310px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    /* 碎紙機上蓋 */
+    .shredder-lid {
+      width: 210px;
+      height: 45px;
+      background: linear-gradient(180deg, #4a5568 0%, #2d3748 100%);
+      border-radius: 10px 10px 4px 4px;
+      position: relative;
+      z-index: 10;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    /* 碎紙入口槽 */
+    .shredder-slot {
+      width: 160px;
+      height: 8px;
+      background: #1a202c;
+      border-radius: 4px;
+      margin: 18px auto 0 auto;
+      position: relative;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);
+      overflow: visible;
+    }
+
+    /* 碎紙機入口發光特效 */
+    .shredder-slot::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--accent-purple);
+      filter: blur(4px);
+      opacity: 0.6;
+      border-radius: 4px;
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
+
+    /* 碎紙機主體 */
+    .shredder-body {
+      width: 230px;
+      height: 220px;
+      border: 4px solid var(--shredder-border);
+      background: var(--shredder-bg);
+      border-radius: 4px 4px 28px 28px;
+      position: relative;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 
+        inset 0 10px 20px rgba(255,255,255,0.6),
+        0 12px 30px rgba(45, 55, 72, 0.1);
+      margin-top: -5px;
+    }
+
+    /* 碎紙機內部集紙窗 (可視化半透明) */
+    .shredder-window {
+      width: 150px;
+      height: 90px;
+      background: rgba(226, 232, 240, 0.6);
+      border: 2px dashed #cbd5e0;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      text-align: center;
+      user-select: none;
+    }
+
+    .shredder-window-title {
+      color: #4a5568;
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .shredder-window-count {
+      color: var(--accent-purple);
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+
+    /* ==================== 精緻碎紙動畫元素 ==================== */
+    
+    /* 1. 動態紙條 (進入碎紙機) */
+    .paper-slip-anim {
+      position: absolute;
+      width: 130px;
+      height: 90px;
+      background: #ffffff;
+      border-left: 3px solid var(--accent-purple);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 2px;
+      z-index: 8;
+      pointer-events: none;
+      left: 55px;
+      top: 20px;
+      transform-origin: center bottom;
+    }
+
+    .paper-slip-anim .slip-title {
+      font-size: 10px;
+      font-weight: bold;
+      color: var(--accent-purple);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .paper-slip-anim .slip-text {
+      font-size: 8px;
+      color: #4a5568;
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 紙條吸入動畫 */
+    .slip-enter-shredder {
+      animation: slipDown 1.5s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
+    }
+
+    @keyframes slipDown {
+      0% {
+        transform: translateY(-40px) scale(1);
+        opacity: 0;
+      }
+      20% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(105px) scale(0.92);
+        opacity: 0;
+        clip-path: inset(100% 0 0 0); /* 由下而上消失 */
+      }
+    }
+
+    /* 2. 切碎吐出紙條 (Shredded Strips) */
+    .shredded-container {
+      position: absolute;
+      top: 140px; /* 剛好在入紙口下方、機身後方 */
+      left: 45px;
+      width: 150px;
+      height: 170px;
+      pointer-events: none;
+      z-index: 4; /* 機身後，但陰影可見 */
+      overflow: visible;
+    }
+
+    .shred-strip {
+      position: absolute;
+      width: 12px;
+      height: 100px;
+      background: #ffffff;
+      border-left: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      top: 0;
+      opacity: 0;
+      transform-origin: center top;
+    }
+
+    /* 讓 6 條碎紙分散並擁有不同的飄動特效 */
+    .shred-strip:nth-child(1) { left: 5px; animation: stripFall1 1.8s ease-out forwards; }
+    .shred-strip:nth-child(2) { left: 30px; animation: stripFall2 1.6s ease-out forwards; }
+    .shred-strip:nth-child(3) { left: 55px; animation: stripFall3 2s ease-out forwards; }
+    .shred-strip:nth-child(4) { left: 80px; animation: stripFall1 1.7s ease-out forwards; }
+    .shred-strip:nth-child(5) { left: 105px; animation: stripFall2 1.9s ease-out forwards; }
+    .shred-strip:nth-child(6) { left: 130px; animation: stripFall3 1.5s ease-out forwards; }
+
+    @keyframes stripFall1 {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 0;
+        height: 0;
+      }
+      30% {
+        opacity: 1;
+        height: 80px;
+      }
+      100% {
+        transform: translateY(150px) rotate(25deg) translateX(-15px);
+        opacity: 0;
+        height: 80px;
+      }
+    }
+
+    @keyframes stripFall2 {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 0;
+        height: 0;
+      }
+      25% {
+        opacity: 1;
+        height: 90px;
+      }
+      100% {
+        transform: translateY(160px) rotate(-30deg) translateX(20px);
+        opacity: 0;
+        height: 90px;
+      }
+    }
+
+    @keyframes stripFall3 {
+      0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 0;
+        height: 0;
+      }
+      35% {
+        opacity: 1;
+        height: 75px;
+      }
+      100% {
+        transform: translateY(145px) rotate(15deg) translateX(5px);
+        opacity: 0;
+        height: 75px;
+      }
+    }
+
+    /* 下方功能按鈕 */
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 35px;
+      margin-bottom: 25px;
+    }
+
+    .btn-action {
+      border: 2px dashed #cbd5e0;
+      background-color: var(--light-bg);
+      color: var(--primary-dark);
+      font-size: 0.95rem;
+      font-weight: 700;
+      padding: 14px 22px;
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 140px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-action:hover {
+      background-color: #edf2f7;
+      border-color: var(--accent-purple);
+      transform: translateY(-2px);
+    }
+
+    .btn-action i {
+      font-size: 1.3rem;
+      color: var(--accent-purple);
+    }
+
+    /* 提示工具 */
+    .info-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      color: #4a5568;
+      background-color: #f7fafc;
+      padding: 12px 20px;
+      border-radius: 30px;
+      text-align: center;
+      line-height: 1.4;
+      border: 1px solid #e2e8f0;
+    }
+
+    .info-bar i {
+      font-size: 1.1rem;
+      color: var(--accent-purple);
+    }
+
+    /* 頁尾 */
+    .site-footer {
+      margin-top: auto;
+      padding: 25px 10px;
+      text-align: center;
+      width: 100%;
+    }
+
+    .fb-link-container {
+      margin-bottom: 12px;
+    }
+
+    .fb-link {
+      color: #4b69a8;
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.2s;
+    }
+
+    .fb-link:hover {
+      color: #3b5998;
+      text-decoration: underline;
+    }
+
+    .fb-link i {
+      font-size: 1.3rem;
+    }
+
+    .copyright {
+      font-size: 0.85rem;
+      color: #718096;
+      letter-spacing: 0.5px;
+    }
+
+    /* ==================== 彈出視窗（Modals） ==================== */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(26, 32, 44, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 28px;
+      width: 90%;
+      max-width: 500px;
+      padding: 35px;
+      box-shadow: 0 24px 56px rgba(26, 32, 44, 0.15);
+      position: relative;
+      animation: modalScaleUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+
+    @keyframes modalScaleUp {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 15px;
+      text-align: center;
+      color: var(--primary-dark);
+      letter-spacing: 1px;
+    }
+
+    /* 情緒殘骸紙條 */
+    .note-paper {
+      background: #fcfcfc;
+      border-top: 4px solid var(--accent-purple);
+      border-radius: 16px;
+      padding: 28px;
+      margin: 25px 0;
+      box-shadow: 
+        0 10px 30px rgba(0, 0, 0, 0.03),
+        0 1px 3px rgba(0,0,0,0.02);
+      position: relative;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+
+    .note-author {
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: var(--accent-purple);
+      margin-bottom: 14px;
+      border-bottom: 1px dashed #e2e8f0;
+      padding-bottom: 8px;
+      display: inline-block;
+    }
+
+    .note-text {
+      font-family: 'Noto Serif TC', serif;
+      font-weight: 500;
+      font-size: 1.2rem;
+      color: #2d3748;
+      line-height: 1.7;
+      word-break: break-all;
+    }
+
+    .note-date {
+      text-align: right;
+      font-size: 0.85rem;
+      color: #a0aec0;
+      margin-top: 15px;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 25px;
+    }
+
+    .btn-close, .btn-secondary {
+      padding: 12px 26px;
+      border-radius: 24px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.2s;
+    }
+
+    .btn-close {
+      background-color: var(--accent-purple);
+      color: white;
+      border: none;
+      box-shadow: 0 4px 12px rgba(128, 90, 213, 0.2);
+    }
+
+    .btn-close:hover {
+      background-color: #6b46c1;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: #ffffff;
+      border: 1.5px solid #cbd5e0;
+      color: var(--primary-dark);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--light-bg);
+      border-color: var(--accent-purple);
+    }
+
+    /* 管理卡片列表 (情緒日誌) */
+    .card-list-container {
+      max-height: 320px;
+      overflow-y: auto;
+      margin: 20px 0;
+      padding-right: 8px;
+    }
+
+    .card-list-container::-webkit-scrollbar {
+      width: 6px;
+    }
+    .card-list-container::-webkit-scrollbar-track {
+      background: #f7fafc;
+      border-radius: 10px;
+    }
+    .card-list-container::-webkit-scrollbar-thumb {
+      background: #cbd5e0;
+      border-radius: 10px;
+    }
+
+    .card-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px;
+      border-bottom: 1px dashed #e2e8f0;
+      gap: 15px;
+      transition: background-color 0.2s;
+    }
+
+    .card-item:hover {
+      background-color: #f7fafc;
+    }
+
+    .card-item-content {
+      flex: 1;
+    }
+
+    .card-item-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .card-item-name {
+      font-weight: 700;
+      color: var(--accent-teal);
+      font-size: 0.95rem;
+    }
+
+    .card-item-text {
+      font-size: 0.95rem;
+      color: #4a5568;
+      word-break: break-all;
+    }
+
+    .card-item-date {
+      font-size: 0.8rem;
+      color: #a0aec0;
+      margin-top: 4px;
+    }
+
+    .card-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-edit-item {
+      background: none;
+      border: none;
+      color: var(--accent-purple);
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 6px;
+      transition: color 0.2s;
+    }
+
+    .btn-edit-item:hover {
+      color: #6b46c1;
+    }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #e53e3e;
+      cursor: pointer;
+      font-size: 1.1rem;
+      padding: 6px;
+      transition: color 0.2s;
+    }
+
+    .btn-delete:hover {
+      color: #c53030;
+    }
+
+    /* ==========================================================
+       吉祥物樣式 (霓虹彩色發光抖動 + 拖曳)
+       ========================================================== */
+    .mascot-container {
+      position: fixed;
+      left: 30px;
+      bottom: 30px;
+      width: 105px;
+      height: 105px;
+      z-index: 9999;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-drag: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mascot-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .mascot-container:hover {
+      animation: shake 0.5s infinite, neon-glow 2.5s infinite linear;
+      cursor: grab;
+    }
+
+    .mascot-container:active {
+      cursor: grabbing;
+    }
+
+    .mascot-fallback {
+      width: 90px;
+      height: 90px;
+      background: linear-gradient(135deg, #a78bfa 0%, #c4b5fd 100%);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+      border: 3px solid #ffffff;
+      color: #ffffff;
+    }
+
+    @keyframes shake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      10% { transform: translate(-2px, -1px) rotate(-1deg); }
+      20% { transform: translate(-1px, 1px) rotate(1deg); }
+      30% { transform: translate(1px, -1px) rotate(0deg); }
+      40% { transform: translate(-1px, 1px) rotate(-1deg); }
+      50% { transform: translate(2px, -1px) rotate(1deg); }
+      60% { transform: translate(-1px, 1px) rotate(0deg); }
+      70% { transform: translate(1px, -1px) rotate(1deg); }
+      80% { transform: translate(-1px, 1px) rotate(-1deg); }
+      90% { transform: translate(1px, -1px) rotate(0deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    @keyframes neon-glow {
+      0% { filter: drop-shadow(0 0 6px #805ad5) drop-shadow(0 0 12px #805ad5); }
+      50% { filter: drop-shadow(0 0 6px #319795) drop-shadow(0 0 12px #319795); }
+      100% { filter: drop-shadow(0 0 6px #805ad5) drop-shadow(0 0 12px #805ad5); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 漂浮背景容器 -->
+  <div id="floating-bg"></div>
+
+  <!-- 用於滿版紙花特效 (改裝為療癒星塵) -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- 標題 -->
+    <div class="header">
+      <i class="fa-solid fa-dumpster-fire header-icon"></i>
+      <h1 class="header-title">情緒抒發桶｜PurifySpace</h1>
+    </div>
+
+    <p class="subtitle">將委屈、憤怒與焦慮寫下，讓魔法碎紙機幫你徹底消滅</p>
+
+    <!-- 主要互動 -->
+    <div class="main-grid">
+      <!-- 左側輸入表單 -->
+      <div class="form-column">
+        <!-- 情緒標籤欄位 -->
+        <div class="input-group">
+          <label class="input-label" for="student-name">
+            <i class="fa-solid fa-tags" style="color: var(--accent-teal);"></i> 情緒類別 / 來源
+          </label>
+          <input type="text" id="student-name" class="input-box" placeholder="例如：工作、人際關係、日常瑣事（選填，不填將顯示匿名）" maxlength="15">
+        </div>
+
+        <!-- 負能量說明欄位 -->
+        <div class="input-group">
+          <label class="input-label" for="gratitude-input">
+            <i class="fa-solid fa-heart-crack" style="color: var(--text-alert);"></i> 寫下煩躁或委屈的話
+          </label>
+          <input type="text" id="gratitude-input" class="input-box" placeholder="例如：今天講了三次學生都沒聽進去，氣到快發飆..." maxlength="150">
+        </div>
+
+        <button id="btn-add" class="btn-submit">
+          <i class="fa-solid fa-bolt"></i> 啟動粉碎淨化
+        </button>
+      </div>
+
+      <!-- 右側碎紙機 -->
+      <div class="shredder-wrapper" id="jar-click" title="點擊碎紙機隨機抽出已淨化的殘骸回顧">
+        <!-- 動態生成的紙條與碎屑會附著在此 -->
+        <div id="shred-animation-stage" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;"></div>
+        
+        <div class="shredder-lid">
+          <div class="shredder-slot"></div>
+        </div>
+        <div class="shredder-body" id="jar-body-el">
+          <div class="shredder-window">
+            <div class="shredder-window-title">淨化能量槽</div>
+            <div class="shredder-window-count"><span id="card-count">0</span> 個碎片</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下方按鈕 -->
+    <div class="action-row">
+      <button class="btn-action" onclick="exportToExcel()">
+        <i class="fa-solid fa-file-export"></i>
+        <span>匯出淨化日誌</span>
+      </button>
+      
+      <button class="btn-action" onclick="triggerImport()">
+        <i class="fa-solid fa-file-import"></i>
+        <span>匯入淨化日誌</span>
+      </button>
+      <input type="file" id="excel-file-input" accept=".xlsx, .xls" style="display: none;" onchange="importFromExcel(event)">
+
+      <button class="btn-action" onclick="openManageModal()">
+        <i class="fa-solid fa-book-medical"></i>
+        <span>情緒淨化日誌</span>
+      </button>
+    </div>
+
+    <!-- 底部資訊 -->
+    <div class="info-bar">
+      <i class="fa-solid fa-wand-magic-sparkles"></i>
+      <span>碎紙機是完全隱私的。所有資料都不會上傳雲端，僅儲存在您的瀏覽器中。</span>
+    </div>
+  </div>
+
+  <!-- 頁尾 -->
+  <footer class="site-footer">
+    <div class="fb-link-container">
+      <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" rel="noopener noreferrer" class="fb-link">
+        <i class="fa-brands fa-facebook"></i>
+        <span>快樂鯉魚秋老虎</span>
+      </a>
+    </div>
+    <div class="copyright">
+      Copyright &copy; Liyuchiutiger Gongminshen
+    </div>
+  </footer>
+
+  <!-- ==================== 彈出視窗（Modals） ==================== -->
+  
+  <!-- 1. 隨機檢視已粉碎殘骸視窗 -->
+  <div id="draw-modal" class="modal-overlay" onclick="closeModal('draw-modal')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">
+        <i class="fa-solid fa-recycle" style="color: var(--accent-teal);"></i> 拾起一張情緒碎片
+      </div>
+      <div class="note-paper" style="border-top-color: var(--accent-teal);">
+        <div id="draw-name" class="note-author" style="color: var(--accent-teal);"></div>
+        <div id="draw-text" class="note-text"></div>
+        <div id="draw-date" class="note-date"></div>
+      </div>
+      <div class="modal-buttons">
+        <button class="btn-secondary" onclick="drawCard()">換一張碎屑</button>
+        <button class="btn-close" style="background-color: var(--accent-teal);" onclick="closeModal('draw-modal')">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 管理情緒淨化日誌視窗 -->
+  <div id="manage-modal" class="modal-overlay" onclick="closeModal('manage-modal')">
+    <div class="modal-box" onclick="event.stopPropagation()" style="max-width: 550px;">
+      <div class="modal-title">
+        <i class="fa-solid fa-book-medical" style="color: var(--accent-purple);"></i> 情緒淨化歷史紀錄
+      </div>
+      
+      <div class="card-list-container" id="manage-list">
+        <!-- JS 動態生成 -->
+      </div>
+
+      <div class="modal-buttons" style="justify-content: space-between;">
+        <button class="btn-secondary" style="color: #e53e3e; border-color: #e53e3e;" onclick="clearAllCards()">全部徹底燒毀</button>
+        <button class="btn-close" onclick="closeModal('manage-modal')">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 編輯情緒紀錄視窗 (z-index 疊加至最上層) -->
+  <div id="edit-modal" class="modal-overlay" onclick="closeModal('edit-modal')" style="z-index: 10002;">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">
+        <i class="fa-solid fa-pen-to-square" style="color: var(--accent-purple);"></i> 修改此情緒描述
+      </div>
+      
+      <div class="form-column" style="margin-top: 15px;">
+        <div class="input-group">
+          <label class="input-label" for="edit-name">
+            <i class="fa-solid fa-tags" style="color: var(--accent-teal);"></i> 情緒來源
+          </label>
+          <input type="text" id="edit-name" class="input-box" placeholder="例如：匿名" maxlength="15">
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="edit-text">
+            <i class="fa-solid fa-heart-crack" style="color: var(--text-alert);"></i> 煩躁或委屈說明
+          </label>
+          <input type="text" id="edit-text" class="input-box" placeholder="" maxlength="150">
+        </div>
+      </div>
+
+      <div class="modal-buttons" style="margin-top: 25px;">
+        <button class="btn-close" onclick="saveEditedCard()">儲存修改</button>
+        <button class="btn-secondary" onclick="closeModal('edit-modal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 吉祥物 -->
+  <div id="mascot" class="mascot-container" title="可任意移動我唷！">
+    <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy" onerror="handleMascotError(this)">
+  </div>
+
+
+  <!-- ==================== 程式邏輯 (JavaScript) ==================== -->
+  <script>
+    // ==================== 音效生成系統 (Web Audio API) ====================
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // 模擬實體碎紙聲 (持續 1.2 秒)
+    function playShredSound() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const duration = 1.2;
+
+        // 1. 低沉摩擦磨碎聲 (Low Grinding Saw Oscillator)
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(65, now);
+        // 隨時間產生微小的頻率抖動，模擬馬達絞碎紙張
+        for (let t = 0; t < duration; t += 0.05) {
+          osc1.frequency.setValueAtTime(65 + Math.random() * 15, now + t);
+        }
+
+        // 2. 高頻撕裂感 (Modulated White Noise / Bandpass Noise)
+        // 建立一個 Noise 節點
+        const bufferSize = ctx.sampleRate * duration;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noiseNode = ctx.createBufferSource();
+        noiseNode.buffer = buffer;
+
+        // 帶通濾波器，聚焦在撕裂紙張的中高頻
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1200, now);
+        for (let t = 0; t < duration; t += 0.08) {
+          filter.frequency.setValueAtTime(1000 + Math.random() * 800, now + t);
+        }
+
+        const gainNoise = ctx.createGain();
+
+        // 設定音量衰減
+        gain1.gain.setValueAtTime(0.08, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        gainNoise.gain.setValueAtTime(0.12, now);
+        // 紙張完全塞入時噪音更明顯，尾部迅速拉掉
+        gainNoise.gain.setValueAtTime(0.12, now + duration - 0.2);
+        gainNoise.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        // 連接
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+
+        noiseNode.connect(filter);
+        filter.connect(gainNoise);
+        gainNoise.connect(ctx.destination);
+
+        osc1.start(now);
+        osc1.stop(now + duration);
+
+        noiseNode.start(now);
+        noiseNode.stop(now + duration);
+
+      } catch (e) {
+        console.warn("碎紙音效生成失敗: ", e);
+      }
+    }
+
+    // 淨化完畢的水晶風鈴聲 (Purification Chime)
+    function playPurificationBell() {
+      try {
+        const ctx = getAudioContext();
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; // C5, E5, G5, C6, E6
+        
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          
+          gain.gain.setValueAtTime(0.06, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.6);
+          
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.7);
+        });
+      } catch (e) {
+        console.warn("淨化音效播放失敗: ", e);
+      }
+    }
+
+
+    // ==================== 慢速漂浮背景生成器 (療癒泡泡、微光) ====================
+    function createFloatingBackground() {
+      const bg = document.getElementById('floating-bg');
+      
+      const faIcons = [
+        'fa-solid fa-heart-crack',
+        'fa-solid fa-wind',
+        'fa-solid fa-cloud-rain',
+        'fa-regular fa-snowflake',
+        'fa-solid fa-certificate',
+        'fa-solid fa-bahai',
+        'fa-regular fa-sun'
+      ];
+      
+      const colors = [
+        'rgba(128, 90, 213, 0.15)', // 淺紫
+        'rgba(49, 151, 149, 0.15)',  // 淺藍綠
+        'rgba(113, 128, 150, 0.15)', // 灰藍
+        'rgba(160, 174, 192, 0.15)', // 霧灰
+        'rgba(247, 250, 252, 0.25)'  // 微白
+      ];
+      
+      const elementCount = 18;
+
+      for (let i = 0; i < elementCount; i++) {
+        const item = document.createElement('i');
+        const randomIcon = faIcons[Math.floor(Math.random() * faIcons.length)];
+        item.className = `${randomIcon} float-item`;
+        
+        const size = Math.random() * 30 + 20; 
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        const duration = Math.random() * 20 + 25; 
+        const delay = Math.random() * -50; 
+        const startX = Math.random() * 100; 
+        const drift = (Math.random() * 140 - 70) + 'px'; 
+        const rotation = (Math.random() * 360) + 'deg'; 
+
+        item.style.setProperty('--size', `${size}px`);
+        item.style.setProperty('--color', color);
+        item.style.setProperty('--duration', `${duration}s`);
+        item.style.setProperty('--drift', drift);
+        item.style.setProperty('--rotation', rotation);
+        
+        item.style.left = `${startX}vw`;
+        item.style.animationDelay = `${delay}s`;
+        
+        bg.appendChild(item);
+      }
+    }
+
+
+    // ==================== 療癒粒子特效 (Canvas Particles) ====================
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiList = [];
+    let animationFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Confetti {
+      constructor() {
+        // 從碎紙機週邊噴灑出來
+        const rect = document.getElementById('jar-body-el').getBoundingClientRect();
+        this.x = rect.left + rect.width / 2 + (Math.random() * 80 - 40);
+        this.y = rect.top + rect.height / 3;
+        
+        this.size = Math.random() * 6 + 3;
+        
+        // 柔和的療癒色調粒子
+        const colors = [
+          'rgba(180, 150, 240, ', // 紫
+          'rgba(120, 220, 210, ', // 綠
+          'rgba(255, 230, 150, ', // 金黃
+          'rgba(240, 180, 200, '  // 粉紅
+        ];
+        this.colorPrefix = colors[Math.floor(Math.random() * colors.length)];
+        this.alpha = 1;
+        
+        // 向上輕盈漂浮散開
+        this.speedX = Math.random() * 6 - 3;
+        this.speedY = -(Math.random() * 4 + 3);
+        this.gravity = 0.05; // 輕微向下落
+        this.fadeSpeed = Math.random() * 0.015 + 0.01;
+      }
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.speedY += this.gravity;
+        this.alpha -= this.fadeSpeed;
+      }
+      draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = `${this.colorPrefix}${Math.max(0, this.alpha)})`;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function startConfetti() {
+      confettiList = [];
+      for (let i = 0; i < 70; i++) {
+        confettiList.push(new Confetti());
+      }
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      confettiList.forEach(c => {
+        c.update();
+        c.draw();
+        if (c.alpha > 0) alive = true;
+      });
+      if (alive) {
+        animationFrameId = requestAnimationFrame(animateConfetti);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+
+    // ==================== 主應用邏輯 ====================
+    let cards = [];
+    let editingCardId = null;
+
+    try {
+      const stored = localStorage.getItem('shredder_purified_cards_v1');
+      if (stored) {
+        cards = JSON.parse(stored);
+      }
+    } catch (e) {
+      console.error("無法載入本地資料", e);
+    }
+
+    const studentNameInput = document.getElementById('student-name');
+    const gratitudeInput = document.getElementById('gratitude-input');
+    const btnAdd = document.getElementById('btn-add');
+    const cardCountSpan = document.getElementById('card-count');
+    const jarClick = document.getElementById('jar-click');
+    const jarBodyEl = document.getElementById('jar-body-el');
+    const animStage = document.getElementById('shred-animation-stage');
+
+    function saveAndRefresh() {
+      localStorage.setItem('shredder_purified_cards_v1', JSON.stringify(cards));
+      cardCountSpan.textContent = cards.length;
+    }
+    cardCountSpan.textContent = cards.length;
+
+    btnAdd.addEventListener('click', () => {
+      const name = studentNameInput.value.trim() || "匿名";
+      const text = gratitudeInput.value.trim();
+
+      if (!text) {
+        alert("請先寫下一些情緒說明，讓我們將它粉碎唷！");
+        return;
+      }
+
+      // 禁止在碎紙過程中重複點擊
+      btnAdd.disabled = true;
+
+      // 觸發精緻碎紙特效
+      triggerShreddingAnimation(name, text, () => {
+        const now = new Date();
+        const dateString = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        cards.push({
+          id: Date.now(),
+          name: name,
+          text: text,
+          date: dateString
+        });
+
+        saveAndRefresh();
+        gratitudeInput.value = '';
+        studentNameInput.value = '';
+
+        // 碎紙結束瞬間，鳴響淨化風鈴，發放能量粒子
+        playPurificationBell();
+        startConfetti();
+
+        // 重啟按鈕
+        btnAdd.disabled = false;
+      });
+    });
+
+    gratitudeInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') btnAdd.click();
+    });
+
+    // ==================== 精緻碎紙過程與吐碎屑動畫控制 ====================
+    function triggerShreddingAnimation(name, text, callback) {
+      // 1. 播放碎紙機械聲
+      playShredSound();
+
+      // 2. 動態生成「進入」碎紙機的實體紙條
+      const slip = document.createElement('div');
+      slip.className = 'paper-slip-anim slip-enter-shredder';
+      slip.innerHTML = `
+        <div class="slip-title">【${escapeHtml(name)}】</div>
+        <div class="slip-text">${escapeHtml(text)}</div>
+      `;
+      animStage.appendChild(slip);
+
+      // 3. 在 0.6 秒後 (當紙條快吸到底部時)，吐出碎紙條碎片
+      setTimeout(() => {
+        const container = document.createElement('div');
+        container.className = 'shredded-container';
+        
+        // 生成 6 條碎紙條
+        for (let i = 0; i < 6; i++) {
+          const strip = document.createElement('div');
+          strip.className = 'shred-strip';
+          container.appendChild(strip);
+        }
+        animStage.appendChild(container);
+
+        // 動畫完畢後移除碎屑容器
+        setTimeout(() => {
+          container.remove();
+        }, 2200);
+      }, 600);
+
+      // 4. 等待吸入動畫與物理碎屑飄落大致完成後，回傳 Callback 並移除輸入紙條
+      setTimeout(() => {
+        slip.remove();
+        callback();
+      }, 1500);
+    }
+
+    // 點擊淨化艙，隨機抽出卡片
+    jarClick.addEventListener('click', () => {
+      if (cards.length === 0) {
+        alert("淨化艙目前是空的，快將你的煩躁與委屈投入粉碎吧！");
+        return;
+      }
+      drawCard();
+    });
+
+    function drawCard() {
+      if (cards.length === 0) {
+        document.getElementById('draw-name').textContent = "";
+        document.getElementById('draw-text').innerHTML = "<em>淨化完畢，所有情緒皆已被消滅。</em>";
+        document.getElementById('draw-date').textContent = "";
+        return;
+      }
+      
+      const randomIndex = Math.floor(Math.random() * cards.length);
+      const selectedCard = cards[randomIndex];
+      
+      document.getElementById('draw-name').textContent = `【${selectedCard.name || '匿名'}】`;
+      document.getElementById('draw-text').textContent = selectedCard.text;
+      document.getElementById('draw-date').textContent = selectedCard.date;
+      
+      document.getElementById('draw-modal').style.display = 'flex';
+      playPurificationBell();
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+    function openManageModal() {
+      const listContainer = document.getElementById('manage-list');
+      listContainer.innerHTML = '';
+
+      if (cards.length === 0) {
+        listContainer.innerHTML = '<div style="text-align: center; color: #a0aec0; padding: 25px;">沒有残留的負能量。你的心靈目前很純淨！</div>';
+      } else {
+        [...cards].reverse().forEach(card => {
+          const item = document.createElement('div');
+          item.className = 'card-item';
+          item.innerHTML = `
+            <div class="card-item-content">
+              <div class="card-item-header">
+                <span class="card-item-name"><i class="fa-solid fa-tags"></i> ${escapeHtml(card.name || '匿名')}</span>
+              </div>
+              <div class="card-item-text">${escapeHtml(card.text)}</div>
+              <div class="card-item-date"><i class="fa-regular fa-clock"></i> ${card.date}</div>
+            </div>
+            <div class="card-item-actions">
+              <button class="btn-edit-item" onclick="openEditModal(${card.id})" title="修改這張情緒">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button class="btn-delete" onclick="deleteCard(${card.id})" title="焚毀這張情緒">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          `;
+          listContainer.appendChild(item);
+        });
+      }
+
+      document.getElementById('manage-modal').style.display = 'flex';
+    }
+
+    function openEditModal(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+
+      editingCardId = id;
+      document.getElementById('edit-name').value = card.name === "匿名" ? "" : card.name;
+      document.getElementById('edit-text').value = card.text;
+
+      document.getElementById('edit-modal').style.display = 'flex';
+    }
+
+    function saveEditedCard() {
+      const name = document.getElementById('edit-name').value.trim() || "匿名";
+      const text = document.getElementById('edit-text').value.trim();
+
+      if (!text) {
+        alert("情緒說明不能為空白唷！");
+        return;
+      }
+
+      const cardIndex = cards.findIndex(c => c.id === editingCardId);
+      if (cardIndex !== -1) {
+        cards[cardIndex].name = name;
+        cards[cardIndex].text = text;
+        
+        saveAndRefresh();
+        closeModal('edit-modal');
+        playPurificationBell(); 
+        openManageModal(); 
+      }
+    }
+
+    function deleteCard(id) {
+      if (confirm("確定要將這張情緒殘骸「徹底焚毀」嗎？")) {
+        cards = cards.filter(card => card.id !== id);
+        saveAndRefresh();
+        openManageModal();
+      }
+    }
+
+    function clearAllCards() {
+      if (confirm("確定要徹底燒毀「所有」負能量卡片嗎？此動作將不留任何歷史，無法復原！")) {
+        cards = [];
+        saveAndRefresh();
+        openManageModal();
+      }
+    }
+
+    function escapeHtml(text) {
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      };
+      return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    // ==================== Excel 匯入與匯出 ====================
+
+    function exportToExcel() {
+      if (cards.length === 0) {
+        alert("日誌是空的，快去粉碎不開心的事吧！");
+        return;
+      }
+      
+      const excelData = cards.map((card, index) => ({
+        "編號": index + 1,
+        "情緒來源": card.name || "匿名",
+        "負能量說明": card.text,
+        "時間": card.date
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "淨化日誌");
+      
+      XLSX.writeFile(workbook, `情緒淨化日誌_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function triggerImport() {
+      document.getElementById('excel-file-input').click();
+    }
+
+    function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+          let importCount = 0;
+          jsonData.forEach(row => {
+            const name = row["情緒來源"] || row["感恩人姓名"] || row["姓名"] || "匿名";
+            const text = row["負能量說明"] || row["感恩說明"] || row["內容"] || Object.values(row)[2] || Object.values(row)[1];
+            const date = row["時間"] || row["日期"] || new Date().toLocaleDateString();
+
+            if (text && typeof text === 'string' && text.trim() !== '') {
+              cards.push({
+                id: Date.now() + importCount,
+                name: String(name).trim(),
+                text: String(text).trim(),
+                date: String(date)
+              });
+              importCount++;
+            }
+          });
+
+          if (importCount > 0) {
+            saveAndRefresh();
+            alert(`成功導入 ${importCount} 條歷史紀錄！`);
+          } else {
+            alert("未偵測到有效的欄位資訊。請確定首行包含「情緒來源」與「負能量說明」等標題。");
+          }
+        } catch (error) {
+          console.error(error);
+          alert("檔案解析失敗，請確認是否為格式正確的 Excel 檔案 (.xlsx)");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    // ==================== 吉祥物處理 (拖曳 & 備用圖樣) ====================
+
+    function handleMascotError(img) {
+      img.style.display = 'none';
+      const container = img.parentElement;
+      container.innerHTML = `
+        <div class="mascot-fallback">
+          <i class="fa-solid fa-fish" style="font-size: 1.8rem; margin-bottom: 2px;"></i>
+          <span style="font-size: 10px; font-weight: bold; letter-spacing: 0.5px;">ChillGuy</span>
+        </div>
+      `;
+    }
+
+    const mascot = document.getElementById('mascot');
+    let isDragging = false;
+    let startX, startY;
+    let initialLeft, initialTop;
+
+    mascot.addEventListener('mousedown', dragStart);
+    document.addEventListener('mousemove', dragMove);
+    document.addEventListener('mouseup', dragEnd);
+
+    mascot.addEventListener('touchstart', dragStart, { passive: false });
+    document.addEventListener('touchmove', dragMove, { passive: false });
+    document.addEventListener('touchend', dragEnd);
+
+    function dragStart(e) {
+      isDragging = true;
+      getAudioContext(); 
+      
+      const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+      const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+      
+      const rect = mascot.getBoundingClientRect();
+      startX = clientX;
+      startY = clientY;
+      initialLeft = rect.left;
+      initialTop = rect.top;
+      
+      mascot.style.left = `${initialLeft}px`;
+      mascot.style.top = `${initialTop}px`;
+      mascot.style.bottom = 'auto';
+      mascot.style.right = 'auto';
+      mascot.style.position = 'fixed';
+      
+      if (e.type === 'touchstart') {
+        e.preventDefault();
+      }
+    }
+
+    function dragMove(e) {
+      if (!isDragging) return;
+      
+      const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
+      const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
+      
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+      
+      let newLeft = initialLeft + dx;
+      let newTop = initialTop + dy;
+      
+      const rect = mascot.getBoundingClientRect();
+      const maxX = window.innerWidth - rect.width;
+      const maxY = window.innerHeight - rect.height;
+      
+      newLeft = Math.max(0, Math.min(newLeft, maxX));
+      newTop = Math.max(0, Math.min(newTop, maxY));
+      
+      mascot.style.left = `${newLeft}px`;
+      mascot.style.top = `${newTop}px`;
+      
+      if (e.type === 'touchmove') {
+        e.preventDefault();
+      }
+    }
+
+    function dragEnd() {
+      isDragging = false;
+    }
+
+    // 網頁載入完成後初始化漂浮背景
+    window.addEventListener('DOMContentLoaded', () => {
+      createFloatingBackground();
+    });
+  </script>
+</body>
+</html>
