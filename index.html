@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>情緒抒發桶｜PurifySpace</title>
   
-  <!-- Font Awesome 圖示庫 -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Font Awesome 6.5.1 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   
   <!-- Google Fonts 質感字體 -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,6 +15,9 @@
   
   <!-- SheetJS 用於 Excel 匯入匯出 -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- 即時直連傳輸與 QR Code 產生套件 -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 
   <style>
     :root {
@@ -61,7 +64,6 @@
       overflow: hidden;
     }
 
-    /* 漂浮圖示 (溫和柔色調) */
     .float-item {
       position: absolute;
       font-size: var(--size);
@@ -73,23 +75,13 @@
     }
 
     @keyframes floatUp {
-      0% {
-        transform: translateY(0) translateX(0) rotate(0deg);
-        opacity: 0;
-      }
-      10% {
-        opacity: 1;
-      }
-      90% {
-        opacity: 1;
-      }
-      100% {
-        transform: translateY(-125vh) translateX(var(--drift)) rotate(var(--rotation));
-        opacity: 0;
-      }
+      0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { transform: translateY(-125vh) translateX(var(--drift)) rotate(var(--rotation)); opacity: 0; }
     }
 
-    /* 滿版彩砂 Canvas */
+    /* 滿版療癒粒子 Canvas */
     #confetti-canvas {
       position: fixed;
       top: 0;
@@ -107,9 +99,9 @@
       background-color: rgba(255, 255, 255, 0.95);
       border-radius: 32px;
       box-shadow: 0 20px 50px rgba(45, 55, 72, 0.08), 0 4px 12px rgba(45, 55, 72, 0.02);
-      padding: 45px 35px;
-      margin-top: 20px;
-      margin-bottom: 40px;
+      padding: 40px 35px;
+      margin-top: 16px;
+      margin-bottom: 34px;
       position: relative;
       backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.8);
@@ -121,51 +113,96 @@
       align-items: center;
       justify-content: center;
       gap: 14px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
 
     .header-icon {
-      font-size: 2.5rem;
+      font-size: 2.3rem;
       color: var(--accent-purple);
       filter: drop-shadow(0 2px 8px var(--neon-glow));
     }
 
     .header-title {
-      font-size: 2.1rem;
+      font-size: 2rem;
       font-weight: 700;
       color: var(--primary-dark);
       letter-spacing: 1px;
     }
 
     .subtitle {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       text-align: center;
-      margin-bottom: 40px;
+      margin-bottom: 28px;
       font-weight: 500;
       color: #718096;
+    }
+
+    /* 學生端連線狀態列 */
+    .student-status-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--label-bg);
+      border: 1.5px dashed var(--label-border);
+      border-radius: 18px;
+      padding: 10px 16px;
+      margin-bottom: 22px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 50px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .status-connecting { background: #fffbeb; color: #b45309; }
+    .status-ready { background: #e6fffa; color: #285e61; }
+    .status-error { background: #fff5f5; color: #c53030; }
+
+    /* 頁面內提示訊息氣泡 */
+    .inline-toast {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      text-align: center;
+      animation: fadeSlide 0.2s ease-out;
+    }
+
+    .inline-toast.show { display: flex; }
+    .inline-toast.success { background: #e6fffa; color: #234e52; border: 1px solid #b2f5ea; }
+    .inline-toast.warn { background: #faf5ff; color: #553c9a; border: 1px solid #d6bcfa; }
+    .inline-toast.error { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     /* 主要互動網格 */
     .main-grid {
       display: grid;
-      grid-template-columns: 1fr 280px;
-      gap: 40px;
+      grid-template-columns: 1fr 270px;
+      gap: 36px;
       align-items: center;
-      margin-bottom: 35px;
+      margin-bottom: 30px;
     }
 
-    @media (max-width: 768px) {
-      .main-grid {
-        grid-template-columns: 1fr;
-        gap: 40px;
-      }
-    }
-
-    /* 左側輸入表單 */
     .form-column {
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
 
     .input-group {
@@ -187,12 +224,12 @@
       width: 100%;
       border: 1.5px solid #cbd5e0;
       border-radius: 16px;
-      padding: 14px 20px;
-      font-size: 1.05rem;
+      padding: 13px 18px;
+      font-size: 1.02rem;
       color: var(--primary-dark);
       background-color: #ffffff;
       outline: none;
-      transition: all 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+      transition: all 0.25s ease;
     }
 
     .input-box:focus {
@@ -201,9 +238,7 @@
       background-color: #fcfaff;
     }
 
-    .input-box::placeholder {
-      color: #a0aec0;
-    }
+    .input-box::placeholder { color: #a0aec0; }
 
     /* 投入按鈕 */
     .btn-submit {
@@ -211,9 +246,9 @@
       border: 2px dashed var(--accent-purple);
       background-color: var(--label-bg);
       color: var(--accent-purple);
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 700;
-      padding: 16px;
+      padding: 15px;
       border-radius: 20px;
       cursor: pointer;
       display: flex;
@@ -221,19 +256,20 @@
       justify-content: center;
       gap: 10px;
       transition: all 0.25s ease;
-      margin-top: 10px;
+      margin-top: 6px;
       box-shadow: 0 4px 12px rgba(128, 90, 213, 0.05);
     }
 
-    .btn-submit:hover {
+    .btn-submit:hover:not(:disabled) {
       background-color: #f3e8ff;
       border-color: var(--accent-purple);
       transform: translateY(-2px);
       box-shadow: 0 6px 18px rgba(128, 90, 213, 0.15);
     }
 
-    .btn-submit:active {
-      transform: translateY(1px);
+    .btn-submit:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
 
     /* ==================== 碎紙機 UI (右側) ==================== */
@@ -246,9 +282,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
+      cursor: pointer;
     }
 
-    /* 碎紙機上蓋 */
     .shredder-lid {
       width: 210px;
       height: 45px;
@@ -259,7 +295,6 @@
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
     }
 
-    /* 碎紙入口槽 */
     .shredder-slot {
       width: 160px;
       height: 8px;
@@ -271,11 +306,10 @@
       overflow: visible;
     }
 
-    /* 碎紙機入口發光特效 */
     .shredder-slot::after {
       content: '';
       position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
+      inset: 0;
       background: var(--accent-purple);
       filter: blur(4px);
       opacity: 0.6;
@@ -288,7 +322,6 @@
       50% { opacity: 0.8; }
     }
 
-    /* 碎紙機主體 */
     .shredder-body {
       width: 230px;
       height: 220px;
@@ -301,13 +334,15 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      box-shadow: 
-        inset 0 10px 20px rgba(255,255,255,0.6),
-        0 12px 30px rgba(45, 55, 72, 0.1);
+      box-shadow: inset 0 10px 20px rgba(255,255,255,0.6), 0 12px 30px rgba(45, 55, 72, 0.1);
       margin-top: -5px;
+      transition: transform 0.2s;
     }
 
-    /* 碎紙機內部集紙窗 (可視化半透明) */
+    .shredder-wrapper:hover .shredder-body {
+      transform: translateY(-2px);
+    }
+
     .shredder-window {
       width: 150px;
       height: 90px;
@@ -338,8 +373,6 @@
     }
 
     /* ==================== 精緻碎紙動畫元素 ==================== */
-    
-    /* 1. 動態紙條 (進入碎紙機) */
     .paper-slip-anim {
       position: absolute;
       width: 130px;
@@ -378,36 +411,24 @@
       overflow: hidden;
     }
 
-    /* 紙條吸入動畫 */
     .slip-enter-shredder {
       animation: slipDown 1.5s cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards;
     }
 
     @keyframes slipDown {
-      0% {
-        transform: translateY(-40px) scale(1);
-        opacity: 0;
-      }
-      20% {
-        transform: translateY(0) scale(1);
-        opacity: 1;
-      }
-      100% {
-        transform: translateY(105px) scale(0.92);
-        opacity: 0;
-        clip-path: inset(100% 0 0 0); /* 由下而上消失 */
-      }
+      0% { transform: translateY(-40px) scale(1); opacity: 0; }
+      20% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(105px) scale(0.92); opacity: 0; clip-path: inset(100% 0 0 0); }
     }
 
-    /* 2. 切碎吐出紙條 (Shredded Strips) */
     .shredded-container {
       position: absolute;
-      top: 140px; /* 剛好在入紙口下方、機身後方 */
+      top: 140px;
       left: 45px;
       width: 150px;
       height: 170px;
       pointer-events: none;
-      z-index: 4; /* 機身後，但陰影可見 */
+      z-index: 4;
       overflow: visible;
     }
 
@@ -424,7 +445,6 @@
       transform-origin: center top;
     }
 
-    /* 讓 6 條碎紙分散並擁有不同的飄動特效 */
     .shred-strip:nth-child(1) { left: 5px; animation: stripFall1 1.8s ease-out forwards; }
     .shred-strip:nth-child(2) { left: 30px; animation: stripFall2 1.6s ease-out forwards; }
     .shred-strip:nth-child(3) { left: 55px; animation: stripFall3 2s ease-out forwards; }
@@ -433,81 +453,48 @@
     .shred-strip:nth-child(6) { left: 130px; animation: stripFall3 1.5s ease-out forwards; }
 
     @keyframes stripFall1 {
-      0% {
-        transform: translateY(0) rotate(0deg);
-        opacity: 0;
-        height: 0;
-      }
-      30% {
-        opacity: 1;
-        height: 80px;
-      }
-      100% {
-        transform: translateY(150px) rotate(25deg) translateX(-15px);
-        opacity: 0;
-        height: 80px;
-      }
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; height: 0; }
+      30% { opacity: 1; height: 80px; }
+      100% { transform: translateY(150px) rotate(25deg) translateX(-15px); opacity: 0; height: 80px; }
     }
 
     @keyframes stripFall2 {
-      0% {
-        transform: translateY(0) rotate(0deg);
-        opacity: 0;
-        height: 0;
-      }
-      25% {
-        opacity: 1;
-        height: 90px;
-      }
-      100% {
-        transform: translateY(160px) rotate(-30deg) translateX(20px);
-        opacity: 0;
-        height: 90px;
-      }
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; height: 0; }
+      25% { opacity: 1; height: 90px; }
+      100% { transform: translateY(160px) rotate(-30deg) translateX(20px); opacity: 0; height: 90px; }
     }
 
     @keyframes stripFall3 {
-      0% {
-        transform: translateY(0) rotate(0deg);
-        opacity: 0;
-        height: 0;
-      }
-      35% {
-        opacity: 1;
-        height: 75px;
-      }
-      100% {
-        transform: translateY(145px) rotate(15deg) translateX(5px);
-        opacity: 0;
-        height: 75px;
-      }
+      0% { transform: translateY(0) rotate(0deg); opacity: 0; height: 0; }
+      35% { opacity: 1; height: 75px; }
+      100% { transform: translateY(145px) rotate(15deg) translateX(5px); opacity: 0; height: 75px; }
     }
 
     /* 下方功能按鈕 */
     .action-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 15px;
+      gap: 12px;
       justify-content: center;
-      margin-top: 35px;
-      margin-bottom: 25px;
+      margin-top: 28px;
+      margin-bottom: 22px;
     }
 
     .btn-action {
       border: 2px dashed #cbd5e0;
       background-color: var(--light-bg);
       color: var(--primary-dark);
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       font-weight: 700;
-      padding: 14px 22px;
+      padding: 12px 18px;
       border-radius: 18px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-width: 140px;
+      gap: 5px;
+      min-width: 112px;
       transition: all 0.2s ease;
     }
 
@@ -518,7 +505,7 @@
     }
 
     .btn-action i {
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       color: var(--accent-purple);
     }
 
@@ -528,10 +515,10 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: #4a5568;
       background-color: #f7fafc;
-      padding: 12px 20px;
+      padding: 11px 18px;
       border-radius: 30px;
       text-align: center;
       line-height: 1.4;
@@ -539,21 +526,245 @@
     }
 
     .info-bar i {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       color: var(--accent-purple);
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================
+       主控端：右下角掃碼懸浮球 & 不遮擋可拖曳浮動小卡
+       ========================================================== */
+    .fab-container {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 9998;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .fab-toast {
+      background: #ffffff;
+      color: var(--primary-dark);
+      padding: 7px 13px;
+      border-radius: 50px;
+      box-shadow: 0 6px 18px rgba(45, 55, 72, 0.16);
+      border: 2px solid var(--label-border);
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      animation: fadeSlide 0.2s ease-out;
+    }
+
+    .fab-toast.show { display: inline-flex; }
+
+    #scan-fab {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #805ad5, #319795);
+      color: white;
+      border: 3px solid #ffffff;
+      box-shadow: 0 8px 22px rgba(128, 90, 213, 0.4);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.2s;
+    }
+
+    #scan-fab:hover { transform: scale(1.08); }
+    #scan-fab i { font-size: 1.38rem; }
+    #scan-fab .fab-label { font-size: 0.64rem; font-weight: 700; margin-top: 2px; }
+
+    .fab-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 5px;
+      border-radius: 50px;
+      background: var(--primary-dark);
+      color: white;
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #ffffff;
+    }
+
+    .fab-pulse { animation: fabPulse 0.55s ease; }
+    @keyframes fabPulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+
+    .scan-floating-panel {
+      position: fixed;
+      bottom: 96px;
+      right: 22px;
+      z-index: 9997;
+      width: 274px;
+      background: rgba(255, 255, 255, 0.98);
+      border-radius: 22px;
+      padding: 14px;
+      box-shadow: 0 14px 36px rgba(45, 55, 72, 0.18);
+      border: 2px solid var(--label-border);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .scan-floating-panel.show { display: flex; }
+    .scan-floating-panel.large-qr { width: 320px; }
+
+    .scan-panel-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: grab;
+      user-select: none;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .scan-panel-header:active { cursor: grabbing; }
+
+    .scan-panel-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .scan-panel-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: #edf2f7;
+      color: var(--primary-dark);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+    }
+
+    #qrcode-box {
+      background: white;
+      padding: 10px;
+      border-radius: 16px;
+      border: 2px dashed var(--label-border);
+      display: inline-flex;
+      cursor: pointer;
+    }
+
+    .compact-metrics {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .metric-chip {
+      background: var(--label-bg);
+      color: var(--accent-purple);
+      padding: 4px 8px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .compact-privacy {
+      font-size: 0.75rem;
+      color: #718096;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+
+    .compact-actions {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .btn-mini {
+      background: #edf2f7;
+      color: var(--primary-dark);
+      border: none;
+      padding: 7px 9px;
+      border-radius: 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+
+    .btn-mini:hover { background: #e2e8f0; }
+    .btn-mini.primary { background: var(--accent-purple); color: white; }
+    .btn-mini.primary:hover { background: #6b46c1; }
+
+    .file-warning {
+      width: 100%;
+      background: #fffbeb;
+      border: 1px solid #fbd38d;
+      color: #975a16;
+      padding: 8px;
+      border-radius: 10px;
+      font-size: 0.76rem;
+    }
+
+    .file-warning-input-row {
+      display: flex;
+      gap: 5px;
+      margin-top: 5px;
+    }
+
+    .file-warning input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid #ebd09e;
+      font-size: 0.76rem;
     }
 
     /* 頁尾 */
     .site-footer {
       margin-top: auto;
-      padding: 25px 10px;
+      padding: 20px 10px;
       text-align: center;
       width: 100%;
     }
 
-    .fb-link-container {
-      margin-bottom: 12px;
-    }
+    .fb-link-container { margin-bottom: 10px; }
 
     .fb-link {
       color: #4b69a8;
@@ -566,14 +777,8 @@
       transition: color 0.2s;
     }
 
-    .fb-link:hover {
-      color: #3b5998;
-      text-decoration: underline;
-    }
-
-    .fb-link i {
-      font-size: 1.3rem;
-    }
+    .fb-link:hover { color: #3b5998; text-decoration: underline; }
+    .fb-link i { font-size: 1.3rem; }
 
     .copyright {
       font-size: 0.85rem;
@@ -594,17 +799,20 @@
       justify-content: center;
       z-index: 10000;
       backdrop-filter: blur(4px);
+      padding: 16px;
     }
 
     .modal-box {
       background: #ffffff;
       border-radius: 28px;
-      width: 90%;
+      width: 100%;
       max-width: 500px;
-      padding: 35px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 32px;
       box-shadow: 0 24px 56px rgba(26, 32, 44, 0.15);
       position: relative;
-      animation: modalScaleUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: modalScaleUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
       border: 1px solid rgba(226, 232, 240, 0.8);
     }
 
@@ -614,25 +822,21 @@
     }
 
     .modal-title {
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       font-weight: 700;
-      margin-bottom: 15px;
+      margin-bottom: 14px;
       text-align: center;
       color: var(--primary-dark);
       letter-spacing: 1px;
     }
 
-    /* 情緒殘骸紙條 */
     .note-paper {
       background: #fcfcfc;
       border-top: 4px solid var(--accent-purple);
       border-radius: 16px;
-      padding: 28px;
-      margin: 25px 0;
-      box-shadow: 
-        0 10px 30px rgba(0, 0, 0, 0.03),
-        0 1px 3px rgba(0,0,0,0.02);
-      position: relative;
+      padding: 26px;
+      margin: 20px 0;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03), 0 1px 3px rgba(0,0,0,0.02);
       border-bottom: 1px solid rgba(0,0,0,0.04);
     }
 
@@ -650,28 +854,29 @@
     .note-text {
       font-family: 'Noto Serif TC', serif;
       font-weight: 500;
-      font-size: 1.2rem;
+      font-size: 1.18rem;
       color: #2d3748;
       line-height: 1.7;
-      word-break: break-all;
+      word-break: break-word;
     }
 
     .note-date {
       text-align: right;
       font-size: 0.85rem;
       color: #a0aec0;
-      margin-top: 15px;
+      margin-top: 14px;
     }
 
     .modal-buttons {
       display: flex;
       justify-content: center;
-      gap: 15px;
-      margin-top: 25px;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
     }
 
     .btn-close, .btn-secondary {
-      padding: 12px 26px;
+      padding: 11px 24px;
       border-radius: 24px;
       font-weight: 700;
       cursor: pointer;
@@ -683,13 +888,9 @@
       background-color: var(--accent-purple);
       color: white;
       border: none;
-      box-shadow: 0 4px 12px rgba(128, 90, 213, 0.2);
     }
 
-    .btn-close:hover {
-      background-color: #6b46c1;
-      transform: translateY(-1px);
-    }
+    .btn-close:hover { background-color: #6b46c1; }
 
     .btn-secondary {
       background-color: #ffffff;
@@ -702,112 +903,48 @@
       border-color: var(--accent-purple);
     }
 
-    /* 管理卡片列表 (情緒日誌) */
     .card-list-container {
       max-height: 320px;
       overflow-y: auto;
-      margin: 20px 0;
-      padding-right: 8px;
-    }
-
-    .card-list-container::-webkit-scrollbar {
-      width: 6px;
-    }
-    .card-list-container::-webkit-scrollbar-track {
-      background: #f7fafc;
-      border-radius: 10px;
-    }
-    .card-list-container::-webkit-scrollbar-thumb {
-      background: #cbd5e0;
-      border-radius: 10px;
+      margin: 16px 0;
+      padding-right: 6px;
     }
 
     .card-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px;
+      padding: 12px;
       border-bottom: 1px dashed #e2e8f0;
-      gap: 15px;
-      transition: background-color 0.2s;
+      gap: 12px;
     }
 
-    .card-item:hover {
-      background-color: #f7fafc;
-    }
+    .card-item-content { flex: 1; min-width: 0; }
+    .card-item-name { font-weight: 700; color: var(--accent-teal); font-size: 0.94rem; }
+    .card-item-text { font-size: 0.94rem; color: #4a5568; word-break: break-word; margin-top: 3px; }
+    .card-item-date { font-size: 0.78rem; color: #a0aec0; margin-top: 4px; }
+    .card-item-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
-    .card-item-content {
-      flex: 1;
-    }
-
-    .card-item-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-
-    .card-item-name {
-      font-weight: 700;
-      color: var(--accent-teal);
-      font-size: 0.95rem;
-    }
-
-    .card-item-text {
-      font-size: 0.95rem;
-      color: #4a5568;
-      word-break: break-all;
-    }
-
-    .card-item-date {
-      font-size: 0.8rem;
-      color: #a0aec0;
-      margin-top: 4px;
-    }
-
-    .card-item-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .btn-edit-item {
+    .btn-edit-item, .btn-delete {
       background: none;
       border: none;
-      color: var(--accent-purple);
       cursor: pointer;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       padding: 6px;
-      transition: color 0.2s;
     }
 
-    .btn-edit-item:hover {
-      color: #6b46c1;
-    }
-
-    .btn-delete {
-      background: none;
-      border: none;
-      color: #e53e3e;
-      cursor: pointer;
-      font-size: 1.1rem;
-      padding: 6px;
-      transition: color 0.2s;
-    }
-
-    .btn-delete:hover {
-      color: #c53030;
-    }
+    .btn-edit-item { color: var(--accent-purple); }
+    .btn-delete { color: #e53e3e; }
 
     /* ==========================================================
        吉祥物樣式 (霓虹彩色發光抖動 + 拖曳)
        ========================================================== */
     .mascot-container {
       position: fixed;
-      left: 30px;
-      bottom: 30px;
-      width: 105px;
-      height: 105px;
+      left: 24px;
+      bottom: 24px;
+      width: 102px;
+      height: 102px;
       z-index: 9999;
       cursor: grab;
       user-select: none;
@@ -826,16 +963,13 @@
 
     .mascot-container:hover {
       animation: shake 0.5s infinite, neon-glow 2.5s infinite linear;
-      cursor: grab;
     }
 
-    .mascot-container:active {
-      cursor: grabbing;
-    }
+    .mascot-container:active { cursor: grabbing; }
 
     .mascot-fallback {
-      width: 90px;
-      height: 90px;
+      width: 84px;
+      height: 84px;
       background: linear-gradient(135deg, #a78bfa 0%, #c4b5fd 100%);
       border-radius: 50%;
       display: flex;
@@ -866,6 +1000,62 @@
       50% { filter: drop-shadow(0 0 6px #319795) drop-shadow(0 0 12px #319795); }
       100% { filter: drop-shadow(0 0 6px #805ad5) drop-shadow(0 0 12px #805ad5); }
     }
+
+    /* ==================== 響應式設計 ==================== */
+    @media (max-width: 768px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+      .app-container {
+        padding: 28px 20px;
+      }
+    }
+
+    @media (max-width: 540px) {
+      body {
+        padding: 12px 12px 86px 12px;
+      }
+      .app-container {
+        padding: 24px 16px;
+        border-radius: 24px;
+        margin-top: 8px;
+        margin-bottom: 24px;
+      }
+      .header-icon { font-size: 1.8rem; }
+      .header-title { font-size: 1.55rem; }
+      .subtitle { font-size: 0.95rem; margin-bottom: 20px; }
+      .shredder-wrapper { transform: scale(0.9); }
+      .btn-action {
+        min-width: calc(50% - 8px);
+        padding: 10px 12px;
+        font-size: 0.85rem;
+      }
+      .scan-floating-panel {
+        right: 12px;
+        bottom: 82px;
+        width: calc(100vw - 24px);
+        max-width: 280px;
+      }
+      .fab-container {
+        bottom: 14px;
+        right: 14px;
+      }
+      #scan-fab {
+        width: 56px;
+        height: 56px;
+      }
+      #scan-fab i { font-size: 1.22rem; }
+      .mascot-container {
+        width: 68px;
+        height: 68px;
+        left: 12px;
+        bottom: 12px;
+      }
+      .modal-box {
+        padding: 22px 18px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -873,8 +1063,72 @@
   <!-- 漂浮背景容器 -->
   <div id="floating-bg"></div>
 
-  <!-- 用於滿版紙花特效 (改裝為療癒星塵) -->
+  <!-- 用於療癒星塵粒子特效 -->
   <canvas id="confetti-canvas"></canvas>
+
+  <!-- 主控端：右下角掃碼懸浮球 -->
+  <div class="fab-container" id="host-fab-container">
+    <div class="fab-toast" id="fab-toast">
+      <i class="fa-solid fa-bell" style="color: var(--accent-purple);"></i>
+      <span id="fab-toast-text">收到新情緒碎片</span>
+    </div>
+    <button type="button" id="scan-fab" onclick="toggleScanPanel()" title="開啟 / 收起掃碼小卡">
+      <i class="fa-solid fa-qrcode"></i>
+      <span class="fab-label">掃碼</span>
+      <span class="fab-badge" id="fab-badge-count">0</span>
+    </button>
+  </div>
+
+  <!-- 主控端：不遮擋主畫面的可拖曳浮動掃碼小卡 -->
+  <aside class="scan-floating-panel" id="scan-floating-panel">
+    <div class="scan-panel-header" id="scan-panel-drag-handle" title="按住拖曳移動位置">
+      <span class="scan-panel-title"><i class="fa-solid fa-qrcode" style="color: var(--accent-purple);"></i> 掃碼淨化</span>
+      <span class="status-badge status-connecting" id="host-status-badge">
+        <i class="fa-solid fa-spinner fa-spin"></i> 準備中
+      </span>
+      <button type="button" class="scan-panel-close" onclick="closeScanPanel()" title="收起">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div id="qrcode-box" onclick="toggleQrSize()" title="點擊放大 / 縮小"></div>
+
+    <div class="compact-metrics">
+      <span class="metric-chip" title="代碼"><i class="fa-solid fa-key"></i> <span id="host-room-id">--</span></span>
+      <span class="metric-chip" title="連線裝置"><i class="fa-solid fa-mobile-screen-button"></i> <span id="connected-count">0</span> 臺</span>
+      <span class="metric-chip" title="掃碼碎片數"><i class="fa-solid fa-recycle"></i> <span id="scan-card-count">0</span> 個</span>
+    </div>
+
+    <div class="compact-privacy">
+      <i class="fa-solid fa-shield-halved"></i>
+      <span>資料僅留存本臺大屏，不傳至他處</span>
+    </div>
+
+    <div id="modal-toast" style="font-size:0.78rem;font-weight:700;color:var(--accent-teal);min-height:16px;"></div>
+
+    <div class="compact-actions">
+      <button type="button" class="btn-mini primary" id="btn-toggle-qr-size" onclick="toggleQrSize()">
+        <i class="fa-solid fa-expand"></i> 放大
+      </button>
+      <button type="button" class="btn-mini" onclick="openManageModal()">
+        <i class="fa-solid fa-book-medical"></i> 看日誌
+      </button>
+      <button type="button" class="btn-mini" onclick="copyShareUrl()">
+        <i class="fa-regular fa-copy"></i> 複製連結
+      </button>
+      <button type="button" class="btn-mini" onclick="recreateHostRoom()">
+        <i class="fa-solid fa-arrows-rotate"></i> 換代碼
+      </button>
+    </div>
+
+    <div class="file-warning" id="file-protocol-warning" style="display: none;">
+      <i class="fa-solid fa-triangle-exclamation"></i> 本機檔案無法掃碼，請貼上部署網址：
+      <div class="file-warning-input-row">
+        <input type="url" id="custom-base-url" placeholder="https://...">
+        <button type="button" class="btn-mini primary" onclick="applyCustomBaseUrl()">套用</button>
+      </div>
+    </div>
+  </aside>
 
   <div class="app-container">
     <!-- 標題 -->
@@ -883,13 +1137,34 @@
       <h1 class="header-title">情緒抒發桶｜PurifySpace</h1>
     </div>
 
-    <p class="subtitle">將委屈、憤怒與焦慮寫下，讓魔法碎紙機幫你徹底消滅</p>
+    <p class="subtitle" id="page-subtitle">將委屈、憤怒與焦慮寫下，讓魔法碎紙機幫你徹底消滅</p>
+
+    <!-- 參與者手機端連線狀態列 -->
+    <div class="student-status-bar" id="student-status-bar">
+      <span class="status-badge status-connecting" id="student-status-badge">
+        <i class="fa-solid fa-spinner fa-spin"></i> 連線中
+      </span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span style="font-size:0.8rem;color:#718096;"><i class="fa-solid fa-shield-halved"></i> 直傳大屏碎紙機</span>
+        <button type="button" class="btn-mini" id="btn-student-reconnect" onclick="reconnectToHost(true)" style="display:none;">
+          <i class="fa-solid fa-rotate-right"></i> 重連
+        </button>
+        <button type="button" class="btn-mini" onclick="switchStudentIdentity()" title="多人共用同一臺裝置時可切換">
+          <i class="fa-solid fa-user-plus"></i> 換下一位
+        </button>
+      </div>
+    </div>
+
+    <!-- 內建提示訊息區 (取代原生 alert) -->
+    <div class="inline-toast" id="inline-toast">
+      <i class="fa-solid fa-circle-info" id="inline-toast-icon"></i>
+      <span id="inline-toast-text"></span>
+    </div>
 
     <!-- 主要互動 -->
     <div class="main-grid">
       <!-- 左側輸入表單 -->
       <div class="form-column">
-        <!-- 情緒標籤欄位 -->
         <div class="input-group">
           <label class="input-label" for="student-name">
             <i class="fa-solid fa-tags" style="color: var(--accent-teal);"></i> 情緒類別 / 來源
@@ -897,22 +1172,20 @@
           <input type="text" id="student-name" class="input-box" placeholder="例如：工作、人際關係、日常瑣事（選填，不填將顯示匿名）" maxlength="15">
         </div>
 
-        <!-- 負能量說明欄位 -->
         <div class="input-group">
           <label class="input-label" for="gratitude-input">
             <i class="fa-solid fa-heart-crack" style="color: var(--text-alert);"></i> 寫下煩躁或委屈的話
           </label>
-          <input type="text" id="gratitude-input" class="input-box" placeholder="例如：今天講了三次學生都沒聽進去，氣到快發飆..." maxlength="150">
+          <input type="text" id="gratitude-input" class="input-box" placeholder="例如：今天講了三次都沒人聽進去，氣到快發飆..." maxlength="150">
         </div>
 
-        <button id="btn-add" class="btn-submit">
+        <button type="button" id="btn-add" class="btn-submit">
           <i class="fa-solid fa-bolt"></i> 啟動粉碎淨化
         </button>
       </div>
 
       <!-- 右側碎紙機 -->
       <div class="shredder-wrapper" id="jar-click" title="點擊碎紙機隨機抽出已淨化的殘骸回顧">
-        <!-- 動態生成的紙條與碎屑會附著在此 -->
         <div id="shred-animation-stage" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;"></div>
         
         <div class="shredder-lid">
@@ -927,29 +1200,40 @@
       </div>
     </div>
 
-    <!-- 下方按鈕 -->
-    <div class="action-row">
-      <button class="btn-action" onclick="exportToExcel()">
-        <i class="fa-solid fa-file-export"></i>
-        <span>匯出淨化日誌</span>
+    <!-- 下方按鈕 (僅主控端顯示) -->
+    <div class="action-row" id="host-action-row">
+      <button type="button" class="btn-action" onclick="exportToExcel()">
+        <i class="fa-solid fa-file-excel"></i>
+        <span>匯出 Excel</span>
       </button>
       
-      <button class="btn-action" onclick="triggerImport()">
+      <button type="button" class="btn-action" onclick="triggerImport()">
         <i class="fa-solid fa-file-import"></i>
-        <span>匯入淨化日誌</span>
+        <span>匯入 Excel</span>
       </button>
       <input type="file" id="excel-file-input" accept=".xlsx, .xls" style="display: none;" onchange="importFromExcel(event)">
 
-      <button class="btn-action" onclick="openManageModal()">
+      <button type="button" class="btn-action" onclick="exportToJson()">
+        <i class="fa-solid fa-file-export"></i>
+        <span>匯出 JSON</span>
+      </button>
+
+      <button type="button" class="btn-action" onclick="triggerJsonImport()">
+        <i class="fa-solid fa-folder-open"></i>
+        <span>匯入 JSON</span>
+      </button>
+      <input type="file" id="json-file-input" accept=".json,application/json" style="display: none;" onchange="importFromJson(event)">
+
+      <button type="button" class="btn-action" onclick="openManageModal()">
         <i class="fa-solid fa-book-medical"></i>
         <span>情緒淨化日誌</span>
       </button>
     </div>
 
     <!-- 底部資訊 -->
-    <div class="info-bar">
+    <div class="info-bar" id="info-bar">
       <i class="fa-solid fa-wand-magic-sparkles"></i>
-      <span>碎紙機是完全隱私的。所有資料都不會上傳雲端，僅儲存在您的瀏覽器中。</span>
+      <span id="info-bar-text">碎紙機完全隱私，所有資料僅儲存在本臺瀏覽器，不上傳雲端。</span>
     </div>
   </div>
 
@@ -969,8 +1253,8 @@
   <!-- ==================== 彈出視窗（Modals） ==================== -->
   
   <!-- 1. 隨機檢視已粉碎殘骸視窗 -->
-  <div id="draw-modal" class="modal-overlay" onclick="closeModal('draw-modal')">
-    <div class="modal-box" onclick="event.stopPropagation()">
+  <div id="draw-modal" class="modal-overlay" onmousedown="if(event.target===this) closeModal('draw-modal')">
+    <div class="modal-box">
       <div class="modal-title">
         <i class="fa-solid fa-recycle" style="color: var(--accent-teal);"></i> 拾起一張情緒碎片
       </div>
@@ -980,38 +1264,41 @@
         <div id="draw-date" class="note-date"></div>
       </div>
       <div class="modal-buttons">
-        <button class="btn-secondary" onclick="drawCard()">換一張碎屑</button>
-        <button class="btn-close" style="background-color: var(--accent-teal);" onclick="closeModal('draw-modal')">關閉</button>
+        <button type="button" class="btn-secondary" onclick="drawCard()">換一張碎屑</button>
+        <button type="button" class="btn-close" style="background-color: var(--accent-teal);" onclick="closeModal('draw-modal')">關閉</button>
       </div>
     </div>
   </div>
 
   <!-- 2. 管理情緒淨化日誌視窗 -->
-  <div id="manage-modal" class="modal-overlay" onclick="closeModal('manage-modal')">
-    <div class="modal-box" onclick="event.stopPropagation()" style="max-width: 550px;">
+  <div id="manage-modal" class="modal-overlay" onmousedown="if(event.target===this) closeModal('manage-modal')">
+    <div class="modal-box" style="max-width: 550px;">
       <div class="modal-title">
         <i class="fa-solid fa-book-medical" style="color: var(--accent-purple);"></i> 情緒淨化歷史紀錄
       </div>
       
-      <div class="card-list-container" id="manage-list">
-        <!-- JS 動態生成 -->
-      </div>
+      <div class="card-list-container" id="manage-list"></div>
 
       <div class="modal-buttons" style="justify-content: space-between;">
-        <button class="btn-secondary" style="color: #e53e3e; border-color: #e53e3e;" onclick="clearAllCards()">全部徹底燒毀</button>
-        <button class="btn-close" onclick="closeModal('manage-modal')">關閉</button>
+        <button type="button" id="btn-clear-all" class="btn-secondary" style="color: #e53e3e; border-color: #e53e3e;" onclick="clearAllCards()">全部徹底燒毀</button>
+        <button type="button" class="btn-close" onclick="closeModal('manage-modal')">關閉</button>
       </div>
     </div>
   </div>
 
-  <!-- 3. 編輯情緒紀錄視窗 (z-index 疊加至最上層) -->
-  <div id="edit-modal" class="modal-overlay" onclick="closeModal('edit-modal')" style="z-index: 10002;">
-    <div class="modal-box" onclick="event.stopPropagation()">
+  <!-- 3. 編輯情緒紀錄視窗 -->
+  <div id="edit-modal" class="modal-overlay" onmousedown="if(event.target===this) closeModal('edit-modal')" style="z-index: 10002;">
+    <div class="modal-box">
       <div class="modal-title">
         <i class="fa-solid fa-pen-to-square" style="color: var(--accent-purple);"></i> 修改此情緒描述
       </div>
+
+      <div class="inline-toast" id="edit-toast">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span id="edit-toast-text"></span>
+      </div>
       
-      <div class="form-column" style="margin-top: 15px;">
+      <div class="form-column" style="margin-top: 10px;">
         <div class="input-group">
           <label class="input-label" for="edit-name">
             <i class="fa-solid fa-tags" style="color: var(--accent-teal);"></i> 情緒來源
@@ -1022,13 +1309,13 @@
           <label class="input-label" for="edit-text">
             <i class="fa-solid fa-heart-crack" style="color: var(--text-alert);"></i> 煩躁或委屈說明
           </label>
-          <input type="text" id="edit-text" class="input-box" placeholder="" maxlength="150">
+          <input type="text" id="edit-text" class="input-box" placeholder="" maxlength="150" onkeydown="if(event.key==='Enter') saveEditedCard()">
         </div>
       </div>
 
-      <div class="modal-buttons" style="margin-top: 25px;">
-        <button class="btn-close" onclick="saveEditedCard()">儲存修改</button>
-        <button class="btn-secondary" onclick="closeModal('edit-modal')">取消</button>
+      <div class="modal-buttons" style="margin-top: 20px;">
+        <button type="button" class="btn-close" onclick="saveEditedCard()">儲存修改</button>
+        <button type="button" class="btn-secondary" onclick="closeModal('edit-modal')">取消</button>
       </div>
     </div>
   </div>
@@ -1043,6 +1330,8 @@
   <script>
     // ==================== 音效生成系統 (Web Audio API) ====================
     let audioCtx = null;
+    let lastShredSoundAt = 0;
+    let lastBellSoundAt = 0;
 
     function getAudioContext() {
       if (!audioCtx) {
@@ -1054,25 +1343,24 @@
       return audioCtx;
     }
 
-    // 模擬實體碎紙聲 (持續 1.2 秒)
     function playShredSound() {
+      const nowMs = Date.now();
+      if (nowMs - lastShredSoundAt < 900) return;
+      lastShredSoundAt = nowMs;
+
       try {
         const ctx = getAudioContext();
         const now = ctx.currentTime;
         const duration = 1.2;
 
-        // 1. 低沉摩擦磨碎聲 (Low Grinding Saw Oscillator)
         const osc1 = ctx.createOscillator();
         const gain1 = ctx.createGain();
         osc1.type = 'sawtooth';
         osc1.frequency.setValueAtTime(65, now);
-        // 隨時間產生微小的頻率抖動，模擬馬達絞碎紙張
         for (let t = 0; t < duration; t += 0.05) {
           osc1.frequency.setValueAtTime(65 + Math.random() * 15, now + t);
         }
 
-        // 2. 高頻撕裂感 (Modulated White Noise / Bandpass Noise)
-        // 建立一個 Noise 節點
         const bufferSize = ctx.sampleRate * duration;
         const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
         const data = buffer.getChannelData(0);
@@ -1082,7 +1370,6 @@
         const noiseNode = ctx.createBufferSource();
         noiseNode.buffer = buffer;
 
-        // 帶通濾波器，聚焦在撕裂紙張的中高頻
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
         filter.frequency.setValueAtTime(1200, now);
@@ -1091,116 +1378,88 @@
         }
 
         const gainNoise = ctx.createGain();
-
-        // 設定音量衰減
         gain1.gain.setValueAtTime(0.08, now);
         gain1.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
         gainNoise.gain.setValueAtTime(0.12, now);
-        // 紙張完全塞入時噪音更明顯，尾部迅速拉掉
         gainNoise.gain.setValueAtTime(0.12, now + duration - 0.2);
         gainNoise.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-        // 連接
         osc1.connect(gain1);
         gain1.connect(ctx.destination);
-
         noiseNode.connect(filter);
         filter.connect(gainNoise);
         gainNoise.connect(ctx.destination);
 
         osc1.start(now);
         osc1.stop(now + duration);
-
         noiseNode.start(now);
         noiseNode.stop(now + duration);
-
-      } catch (e) {
-        console.warn("碎紙音效生成失敗: ", e);
-      }
+      } catch (e) {}
     }
 
-    // 淨化完畢的水晶風鈴聲 (Purification Chime)
     function playPurificationBell() {
+      const nowMs = Date.now();
+      if (nowMs - lastBellSoundAt < 700) return;
+      lastBellSoundAt = nowMs;
+
       try {
         const ctx = getAudioContext();
         const now = ctx.currentTime;
-        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; // C5, E5, G5, C6, E6
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
         
         notes.forEach((freq, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + idx * 0.08);
-          
           gain.gain.setValueAtTime(0.06, now + idx * 0.08);
           gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.6);
-          
           osc.connect(gain);
           gain.connect(ctx.destination);
-          
           osc.start(now + idx * 0.08);
           osc.stop(now + idx * 0.08 + 0.7);
         });
-      } catch (e) {
-        console.warn("淨化音效播放失敗: ", e);
-      }
+      } catch (e) {}
     }
 
-
-    // ==================== 慢速漂浮背景生成器 (療癒泡泡、微光) ====================
+    // ==================== 慢速漂浮背景生成器 ====================
     function createFloatingBackground() {
       const bg = document.getElementById('floating-bg');
-      
       const faIcons = [
-        'fa-solid fa-heart-crack',
-        'fa-solid fa-wind',
-        'fa-solid fa-cloud-rain',
-        'fa-regular fa-snowflake',
-        'fa-solid fa-certificate',
-        'fa-solid fa-bahai',
+        'fa-solid fa-heart-crack', 'fa-solid fa-wind', 'fa-solid fa-cloud-rain',
+        'fa-regular fa-snowflake', 'fa-solid fa-certificate', 'fa-solid fa-bahai',
         'fa-regular fa-sun'
       ];
-      
       const colors = [
-        'rgba(128, 90, 213, 0.15)', // 淺紫
-        'rgba(49, 151, 149, 0.15)',  // 淺藍綠
-        'rgba(113, 128, 150, 0.15)', // 灰藍
-        'rgba(160, 174, 192, 0.15)', // 霧灰
-        'rgba(247, 250, 252, 0.25)'  // 微白
+        'rgba(128, 90, 213, 0.15)', 'rgba(49, 151, 149, 0.15)',
+        'rgba(113, 128, 150, 0.15)', 'rgba(160, 174, 192, 0.15)',
+        'rgba(247, 250, 252, 0.25)'
       ];
-      
-      const elementCount = 18;
-
-      for (let i = 0; i < elementCount; i++) {
+      for (let i = 0; i < 18; i++) {
         const item = document.createElement('i');
         const randomIcon = faIcons[Math.floor(Math.random() * faIcons.length)];
         item.className = `${randomIcon} float-item`;
-        
-        const size = Math.random() * 30 + 20; 
+        const size = Math.random() * 30 + 20;
         const color = colors[Math.floor(Math.random() * colors.length)];
-        const duration = Math.random() * 20 + 25; 
-        const delay = Math.random() * -50; 
-        const startX = Math.random() * 100; 
-        const drift = (Math.random() * 140 - 70) + 'px'; 
-        const rotation = (Math.random() * 360) + 'deg'; 
+        const duration = Math.random() * 20 + 25;
+        const delay = Math.random() * -50;
+        const startX = Math.random() * 100;
+        const drift = (Math.random() * 140 - 70) + 'px';
+        const rotation = (Math.random() * 360) + 'deg';
 
         item.style.setProperty('--size', `${size}px`);
         item.style.setProperty('--color', color);
         item.style.setProperty('--duration', `${duration}s`);
         item.style.setProperty('--drift', drift);
         item.style.setProperty('--rotation', rotation);
-        
         item.style.left = `${startX}vw`;
         item.style.animationDelay = `${delay}s`;
-        
         bg.appendChild(item);
       }
     }
 
-
-    // ==================== 療癒粒子特效 (Canvas Particles) ====================
+    // ==================== 療癒粒子特效 ====================
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     let confettiList = [];
@@ -1215,27 +1474,19 @@
 
     class Confetti {
       constructor() {
-        // 從碎紙機週邊噴灑出來
         const rect = document.getElementById('jar-body-el').getBoundingClientRect();
         this.x = rect.left + rect.width / 2 + (Math.random() * 80 - 40);
         this.y = rect.top + rect.height / 3;
-        
         this.size = Math.random() * 6 + 3;
-        
-        // 柔和的療癒色調粒子
         const colors = [
-          'rgba(180, 150, 240, ', // 紫
-          'rgba(120, 220, 210, ', // 綠
-          'rgba(255, 230, 150, ', // 金黃
-          'rgba(240, 180, 200, '  // 粉紅
+          'rgba(180, 150, 240, ', 'rgba(120, 220, 210, ',
+          'rgba(255, 230, 150, ', 'rgba(240, 180, 200, '
         ];
         this.colorPrefix = colors[Math.floor(Math.random() * colors.length)];
         this.alpha = 1;
-        
-        // 向上輕盈漂浮散開
         this.speedX = Math.random() * 6 - 3;
         this.speedY = -(Math.random() * 4 + 3);
-        this.gravity = 0.05; // 輕微向下落
+        this.gravity = 0.05;
         this.fadeSpeed = Math.random() * 0.015 + 0.01;
       }
       update() {
@@ -1258,9 +1509,7 @@
 
     function startConfetti() {
       confettiList = [];
-      for (let i = 0; i < 70; i++) {
-        confettiList.push(new Confetti());
-      }
+      for (let i = 0; i < 70; i++) confettiList.push(new Confetti());
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
       animateConfetti();
     }
@@ -1280,81 +1529,710 @@
       }
     }
 
+    // ==================== 模式判斷與共用狀態 ====================
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetHostId = urlParams.get('host');
+    const isStudentMode = Boolean(targetHostId);
 
-    // ==================== 主應用邏輯 ====================
+    const peerConfig = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      }
+    };
+
     let cards = [];
     let editingCardId = null;
+    let inlineToastTimer = null;
+    let clearAllArmed = false;
+    let clearAllTimer = null;
+    let deleteArmedId = null;
+    let deleteArmedTimer = null;
 
-    try {
-      const stored = localStorage.getItem('shredder_purified_cards_v1');
-      if (stored) {
-        cards = JSON.parse(stored);
-      }
-    } catch (e) {
-      console.error("無法載入本地資料", e);
-    }
+    // 主控端掃碼狀態
+    let hostPeer = null;
+    let hostClaimRetries = 0;
+    let currentRoomId = '';
+    let customBaseUrl = '';
+    let isLargeQr = false;
+    let activeConnections = new Map();
+    let scanReceivedCount = 0;
+    let fabToastTimer = null;
+    let modalToastTimer = null;
+
+    // 參與者端掃碼狀態
+    let studentPeer = null;
+    let hostConn = null;
+    let studentId = '';
+    let studentSubmittedCount = 0;
+    let connectTimeoutTimer = null;
+    let studentHeartbeatTimer = null;
+    let studentRetryTimer = null;
+    let lastPongAt = 0;
+    let pendingAckMap = new Map();
 
     const studentNameInput = document.getElementById('student-name');
     const gratitudeInput = document.getElementById('gratitude-input');
     const btnAdd = document.getElementById('btn-add');
     const cardCountSpan = document.getElementById('card-count');
     const jarClick = document.getElementById('jar-click');
-    const jarBodyEl = document.getElementById('jar-body-el');
     const animStage = document.getElementById('shred-animation-stage');
 
-    function saveAndRefresh() {
-      localStorage.setItem('shredder_purified_cards_v1', JSON.stringify(cards));
-      cardCountSpan.textContent = cards.length;
+    function showInlineToast(type, message) {
+      const box = document.getElementById('inline-toast');
+      const icon = document.getElementById('inline-toast-icon');
+      const text = document.getElementById('inline-toast-text');
+      box.className = `inline-toast show ${type}`;
+      icon.className = type === 'success'
+        ? 'fa-solid fa-circle-check'
+        : type === 'error'
+          ? 'fa-solid fa-circle-exclamation'
+          : 'fa-solid fa-triangle-exclamation';
+      text.textContent = message;
+      clearTimeout(inlineToastTimer);
+      inlineToastTimer = setTimeout(() => {
+        box.classList.remove('show');
+      }, 3600);
     }
-    cardCountSpan.textContent = cards.length;
 
+    function saveAndRefresh() {
+      if (!isStudentMode) {
+        try {
+          localStorage.setItem('shredder_purified_cards_v1', JSON.stringify(cards));
+        } catch (e) {}
+        cardCountSpan.textContent = cards.length;
+        broadcastShardCount();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      createFloatingBackground();
+      if (isStudentMode) {
+        initStudentMode();
+      } else {
+        initHostMode();
+      }
+    });
+
+    // ==================== 主控端大屏初始化與掃碼接收 ====================
+    function generateRoomId() {
+      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return `pur-${code}`;
+    }
+
+    function initHostMode() {
+      try {
+        const stored = localStorage.getItem('shredder_purified_cards_v1');
+        if (stored) cards = JSON.parse(stored);
+      } catch (e) {}
+      cardCountSpan.textContent = cards.length;
+      scanReceivedCount = cards.filter(c => c.source === 'scan').length;
+      updateHostScanMetrics();
+
+      const savedRoom = sessionStorage.getItem('pur_host_room_id');
+      currentRoomId = savedRoom || generateRoomId();
+      sessionStorage.setItem('pur_host_room_id', currentRoomId);
+
+      if (window.location.protocol === 'file:') {
+        document.getElementById('file-protocol-warning').style.display = 'block';
+      }
+
+      initScanPanelDrag();
+      safeRenderQrCode();
+      setupHostPeer(currentRoomId);
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && hostPeer && hostPeer.disconnected && !hostPeer.destroyed) {
+          try { hostPeer.reconnect(); } catch (e) {}
+        }
+      });
+    }
+
+    function getShareUrl() {
+      let baseUrl = customBaseUrl.trim();
+      if (!baseUrl) {
+        baseUrl = window.location.origin + window.location.pathname;
+        if (window.location.protocol === 'file:') {
+          baseUrl = window.location.href.split('?')[0];
+        }
+      }
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${sep}host=${encodeURIComponent(currentRoomId)}`;
+    }
+
+    function safeRenderQrCode() {
+      document.getElementById('host-room-id').textContent = currentRoomId;
+      const qrBox = document.getElementById('qrcode-box');
+      qrBox.innerHTML = '';
+      if (typeof QRCode === 'undefined') {
+        qrBox.innerHTML = '<span style="font-size:0.8rem;color:#718096;padding:14px;">QR 套件載入中</span>';
+        return;
+      }
+      try {
+        const size = isLargeQr ? 236 : 156;
+        new QRCode(qrBox, {
+          text: getShareUrl(),
+          width: size,
+          height: size,
+          colorDark: '#2d3748',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (e) {}
+    }
+
+    function toggleQrSize() {
+      isLargeQr = !isLargeQr;
+      const panel = document.getElementById('scan-floating-panel');
+      const btn = document.getElementById('btn-toggle-qr-size');
+      if (isLargeQr) {
+        panel.classList.add('large-qr');
+        btn.innerHTML = '<i class="fa-solid fa-compress"></i> 縮小';
+      } else {
+        panel.classList.remove('large-qr');
+        btn.innerHTML = '<i class="fa-solid fa-expand"></i> 放大';
+      }
+      safeRenderQrCode();
+      keepPanelInViewport();
+    }
+
+    function toggleScanPanel() {
+      const panel = document.getElementById('scan-floating-panel');
+      panel.classList.toggle('show');
+      if (panel.classList.contains('show')) keepPanelInViewport();
+    }
+
+    function closeScanPanel() {
+      document.getElementById('scan-floating-panel').classList.remove('show');
+    }
+
+    function keepPanelInViewport() {
+      const panel = document.getElementById('scan-floating-panel');
+      if (panel.style.left) {
+        const rect = panel.getBoundingClientRect();
+        const maxX = Math.max(0, window.innerWidth - rect.width);
+        const maxY = Math.max(0, window.innerHeight - rect.height);
+        panel.style.left = `${Math.max(0, Math.min(rect.left, maxX))}px`;
+        panel.style.top = `${Math.max(0, Math.min(rect.top, maxY))}px`;
+      }
+    }
+
+    function initScanPanelDrag() {
+      const panel = document.getElementById('scan-floating-panel');
+      const handle = document.getElementById('scan-panel-drag-handle');
+      let dragging = false, offsetX = 0, offsetY = 0;
+
+      handle.addEventListener('mousedown', startDrag);
+      document.addEventListener('mousemove', moveDrag);
+      document.addEventListener('mouseup', endDrag);
+      handle.addEventListener('touchstart', startDrag, { passive: false });
+      document.addEventListener('touchmove', moveDrag, { passive: false });
+      document.addEventListener('touchend', endDrag);
+
+      function startDrag(e) {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        const cx = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+        const cy = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+        const rect = panel.getBoundingClientRect();
+        offsetX = cx - rect.left;
+        offsetY = cy - rect.top;
+        if (e.type === 'touchstart') e.preventDefault();
+      }
+
+      function moveDrag(e) {
+        if (!dragging) return;
+        const cx = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+        const cy = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+        const rect = panel.getBoundingClientRect();
+        const maxX = Math.max(0, window.innerWidth - rect.width);
+        const maxY = Math.max(0, window.innerHeight - rect.height);
+        panel.style.left = `${Math.max(0, Math.min(cx - offsetX, maxX))}px`;
+        panel.style.top = `${Math.max(0, Math.min(cy - offsetY, maxY))}px`;
+        panel.style.right = 'auto';
+        panel.style.bottom = 'auto';
+        if (e.type === 'touchmove') e.preventDefault();
+      }
+
+      function endDrag() { dragging = false; }
+    }
+
+    function setHostBadge(state, html) {
+      const badge = document.getElementById('host-status-badge');
+      badge.className = `status-badge status-${state}`;
+      badge.innerHTML = html;
+    }
+
+    function updateHostScanMetrics() {
+      document.getElementById('connected-count').textContent = activeConnections.size;
+      document.getElementById('scan-card-count').textContent = scanReceivedCount;
+      document.getElementById('fab-badge-count').textContent = scanReceivedCount;
+    }
+
+    function setupHostPeer(roomId) {
+      if (typeof Peer === 'undefined') {
+        setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 離線模式');
+        return;
+      }
+      if (hostPeer) {
+        try { hostPeer.destroy(); } catch (e) {}
+      }
+      activeConnections.clear();
+      updateHostScanMetrics();
+      setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 準備中');
+
+      try {
+        hostPeer = new Peer(roomId, peerConfig);
+      } catch (e) {
+        setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 連線失敗');
+        return;
+      }
+
+      hostPeer.on('open', (id) => {
+        hostClaimRetries = 0;
+        currentRoomId = id;
+        sessionStorage.setItem('pur_host_room_id', id);
+        safeRenderQrCode();
+        setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已就緒');
+      });
+
+      hostPeer.on('connection', (conn) => {
+        activeConnections.set(conn.peer, conn);
+        updateHostScanMetrics();
+
+        conn.on('open', () => {
+          try {
+            conn.send({ type: 'shard_count', totalCount: cards.length });
+          } catch (e) {}
+        });
+
+        conn.on('data', (data) => {
+          if (!data || typeof data !== 'object') return;
+          handleHostIncomingData(conn, data);
+        });
+
+        conn.on('close', () => {
+          activeConnections.delete(conn.peer);
+          updateHostScanMetrics();
+        });
+
+        conn.on('error', () => {
+          activeConnections.delete(conn.peer);
+          updateHostScanMetrics();
+        });
+      });
+
+      hostPeer.on('disconnected', () => {
+        setHostBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 重連中');
+        setTimeout(() => {
+          if (hostPeer && !hostPeer.destroyed) {
+            try { hostPeer.reconnect(); } catch (e) {}
+          }
+        }, 1200);
+      });
+
+      hostPeer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          if (hostClaimRetries < 2) {
+            hostClaimRetries++;
+            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 恢復中');
+            setTimeout(() => setupHostPeer(roomId), 1600);
+          } else {
+            hostClaimRetries = 0;
+            currentRoomId = generateRoomId();
+            sessionStorage.setItem('pur_host_room_id', currentRoomId);
+            setupHostPeer(currentRoomId);
+          }
+        } else {
+          setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 異常');
+        }
+      });
+    }
+
+    function formatNowString() {
+      const now = new Date();
+      return `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function handleHostIncomingData(conn, data) {
+      if (data.type === 'ping' || data.type === 'hello') {
+        if (conn.open) {
+          try {
+            conn.send({ type: 'pong', totalCount: cards.length });
+          } catch (e) {}
+        }
+        return;
+      }
+
+      if (data.type === 'submit_purify') {
+        const text = String(data.text || '').trim().slice(0, 150);
+        if (!text) return;
+
+        // 防止重傳產生重複紀錄
+        if (data.msgId && cards.some(c => c.msgId === data.msgId)) {
+          if (conn.open) conn.send({ type: 'ack_purify', msgId: data.msgId, totalCount: cards.length });
+          return;
+        }
+
+        const name = String(data.name || '').trim().slice(0, 15) || '匿名';
+        cards.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          msgId: data.msgId || null,
+          name,
+          text,
+          date: formatNowString(),
+          source: 'scan'
+        });
+        scanReceivedCount++;
+        updateHostScanMetrics();
+        saveAndRefresh();
+
+        if (document.getElementById('manage-modal').style.display === 'flex') {
+          renderManageList();
+        }
+
+        notifyNewScanShard();
+        // 大屏碎紙機同步播放粉碎動畫與音效
+        triggerShreddingAnimation(name, text, () => {
+          playPurificationBell();
+          startConfetti();
+        });
+
+        if (conn.open) {
+          conn.send({ type: 'ack_purify', msgId: data.msgId, totalCount: cards.length });
+        }
+      }
+    }
+
+    function broadcastShardCount() {
+      const payload = { type: 'shard_count', totalCount: cards.length };
+      activeConnections.forEach((conn, peerId) => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (e) { activeConnections.delete(peerId); }
+        } else {
+          activeConnections.delete(peerId);
+        }
+      });
+      updateHostScanMetrics();
+    }
+
+    function notifyNewScanShard() {
+      const fab = document.getElementById('scan-fab');
+      fab.classList.remove('fab-pulse');
+      void fab.offsetWidth;
+      fab.classList.add('fab-pulse');
+
+      const toast = document.getElementById('fab-toast');
+      document.getElementById('fab-toast-text').textContent = '收到 1 份情緒碎片';
+      toast.classList.add('show');
+      clearTimeout(fabToastTimer);
+      fabToastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    function showModalToast(html) {
+      const el = document.getElementById('modal-toast');
+      el.innerHTML = html;
+      clearTimeout(modalToastTimer);
+      modalToastTimer = setTimeout(() => { el.innerHTML = ''; }, 2600);
+    }
+
+    function recreateHostRoom() {
+      hostClaimRetries = 0;
+      currentRoomId = generateRoomId();
+      sessionStorage.setItem('pur_host_room_id', currentRoomId);
+      setupHostPeer(currentRoomId);
+      safeRenderQrCode();
+      showModalToast('<i class="fa-solid fa-circle-check"></i> 已更換代碼');
+    }
+
+    function applyCustomBaseUrl() {
+      customBaseUrl = document.getElementById('custom-base-url').value.trim();
+      safeRenderQrCode();
+      showModalToast('<i class="fa-solid fa-circle-check"></i> 已更新網址');
+    }
+
+    function copyShareUrl() {
+      const url = getShareUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showModalToast('<i class="fa-solid fa-check"></i> 已複製連結');
+        }).catch(() => {});
+      }
+    }
+
+    // ==================== 參與者手機掃碼端邏輯 ====================
+    function initStudentMode() {
+      studentId = sessionStorage.getItem('pur_student_id');
+      if (!studentId) {
+        studentId = 'stu-' + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem('pur_student_id', studentId);
+      }
+
+      document.getElementById('host-fab-container').style.display = 'none';
+      document.getElementById('scan-floating-panel').style.display = 'none';
+      document.getElementById('host-action-row').style.display = 'none';
+      document.getElementById('student-status-bar').style.display = 'flex';
+      document.getElementById('page-subtitle').textContent = '寫下煩躁與委屈，啟動碎紙機直接傳入大屏徹底消滅！';
+      document.getElementById('info-bar-text').textContent = '你粉碎的內容只會送達本臺大屏碎紙機，不會傳送到其他地方。';
+
+      const savedName = sessionStorage.getItem('pur_student_name');
+      if (savedName) studentNameInput.value = savedName;
+      studentNameInput.addEventListener('input', () => {
+        sessionStorage.setItem('pur_student_name', studentNameInput.value);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) verifyStudentConnection();
+      });
+      window.addEventListener('online', () => {
+        verifyStudentConnection();
+      });
+
+      setupStudentPeer();
+    }
+
+    function setStudentBadge(state, html) {
+      const badge = document.getElementById('student-status-badge');
+      badge.className = `status-badge status-${state}`;
+      badge.innerHTML = html;
+    }
+
+    function setupStudentPeer() {
+      if (typeof Peer === 'undefined') {
+        setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 連線元件載入失敗');
+        return;
+      }
+      if (studentPeer) {
+        try { studentPeer.destroy(); } catch (e) {}
+      }
+      setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
+      document.getElementById('btn-student-reconnect').style.display = 'none';
+
+      studentPeer = new Peer(peerConfig);
+      studentPeer.on('open', () => connectToHost());
+      studentPeer.on('disconnected', () => {
+        if (studentPeer && !studentPeer.destroyed) {
+          try { studentPeer.reconnect(); } catch (e) {}
+        }
+      });
+      studentPeer.on('error', (err) => {
+        if (err.type === 'peer-unavailable') {
+          setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 等待大屏連線中');
+          scheduleStudentReconnect(2000);
+        } else {
+          setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 連線異常');
+          document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+        }
+      });
+    }
+
+    function scheduleStudentReconnect(delayMs) {
+      clearTimeout(studentRetryTimer);
+      studentRetryTimer = setTimeout(() => reconnectToHost(false), delayMs);
+    }
+
+    function connectToHost() {
+      clearTimeout(connectTimeoutTimer);
+      clearInterval(studentHeartbeatTimer);
+      setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
+
+      if (hostConn) {
+        try { hostConn.close(); } catch (e) {}
+      }
+      hostConn = studentPeer.connect(targetHostId, { reliable: true });
+
+      connectTimeoutTimer = setTimeout(() => {
+        if (!hostConn || !hostConn.open) {
+          setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 連線逾時');
+          document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+        }
+      }, 9000);
+
+      hostConn.on('open', () => {
+        clearTimeout(connectTimeoutTimer);
+        lastPongAt = Date.now();
+        setStudentBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已連線');
+        document.getElementById('btn-student-reconnect').style.display = 'none';
+        hostConn.send({ type: 'hello' });
+        flushPendingShards();
+        startStudentHeartbeat();
+      });
+
+      hostConn.on('data', (data) => {
+        if (!data || typeof data !== 'object') return;
+        lastPongAt = Date.now();
+
+        if (data.msgId && pendingAckMap.has(data.msgId)) {
+          const entry = pendingAckMap.get(data.msgId);
+          clearTimeout(entry.timer);
+          pendingAckMap.delete(data.msgId);
+        }
+
+        if (typeof data.totalCount === 'number') {
+          cardCountSpan.textContent = data.totalCount;
+        }
+
+        if (data.type === 'ack_purify') {
+          studentSubmittedCount++;
+          showInlineToast('success', `已徹底粉碎並送入大屏淨化槽！（本次共淨化 ${studentSubmittedCount} 次）`);
+        }
+      });
+
+      hostConn.on('close', () => {
+        clearInterval(studentHeartbeatTimer);
+        setStudentBadge('error', '<i class="fa-solid fa-link-slash"></i> 連線中斷');
+        document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+        scheduleStudentReconnect(2500);
+      });
+
+      hostConn.on('error', () => {
+        clearInterval(studentHeartbeatTimer);
+        setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 連線失敗');
+        document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+      });
+    }
+
+    function startStudentHeartbeat() {
+      clearInterval(studentHeartbeatTimer);
+      studentHeartbeatTimer = setInterval(() => {
+        if (!hostConn || !hostConn.open) {
+          reconnectToHost(false);
+          return;
+        }
+        if (Date.now() - lastPongAt > 11000) {
+          reconnectToHost(false);
+          return;
+        }
+        try { hostConn.send({ type: 'ping' }); } catch (e) { reconnectToHost(false); }
+      }, 4000);
+    }
+
+    function verifyStudentConnection() {
+      if (!hostConn || !hostConn.open) {
+        reconnectToHost(false);
+        return;
+      }
+      try { hostConn.send({ type: 'ping' }); } catch (e) { reconnectToHost(false); }
+    }
+
+    function reconnectToHost(manual) {
+      if (manual) setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 重新連線中');
+      if (studentPeer && !studentPeer.destroyed && studentPeer.open) {
+        connectToHost();
+      } else {
+        setupStudentPeer();
+      }
+    }
+
+    function sendReliablePurify(payload) {
+      const msgId = 'pur-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const fullPayload = { ...payload, msgId };
+      const entry = { payload: fullPayload, retries: 0, timer: null };
+      pendingAckMap.set(msgId, entry);
+      attemptSendShard(msgId, entry);
+    }
+
+    function attemptSendShard(msgId, entry) {
+      if (hostConn && hostConn.open) {
+        try { hostConn.send(entry.payload); } catch (e) {}
+      } else {
+        reconnectToHost(false);
+      }
+
+      clearTimeout(entry.timer);
+      entry.timer = setTimeout(() => {
+        if (!pendingAckMap.has(msgId)) return;
+        if (entry.retries < 3) {
+          entry.retries++;
+          reconnectToHost(false);
+          attemptSendShard(msgId, entry);
+        } else {
+          pendingAckMap.delete(msgId);
+          showInlineToast('error', '傳送逾時，請確認網路或點擊重連後再試一次');
+        }
+      }, 2200);
+    }
+
+    function flushPendingShards() {
+      pendingAckMap.forEach((entry) => {
+        if (hostConn && hostConn.open) {
+          try { hostConn.send(entry.payload); } catch (e) {}
+        }
+      });
+    }
+
+    function switchStudentIdentity() {
+      studentId = 'stu-' + Math.random().toString(36).slice(2, 10);
+      studentSubmittedCount = 0;
+      sessionStorage.setItem('pur_student_id', studentId);
+      sessionStorage.removeItem('pur_student_name');
+      studentNameInput.value = '';
+      gratitudeInput.value = '';
+      showInlineToast('success', '已切換為下一位填寫');
+    }
+
+    // ==================== 粉碎互動與動畫 ====================
     btnAdd.addEventListener('click', () => {
       const name = studentNameInput.value.trim() || "匿名";
       const text = gratitudeInput.value.trim();
 
       if (!text) {
-        alert("請先寫下一些情緒說明，讓我們將它粉碎唷！");
+        showInlineToast('warn', '請先寫下一些情緒說明，讓我們將它粉碎唷！');
+        gratitudeInput.focus();
         return;
       }
 
-      // 禁止在碎紙過程中重複點擊
       btnAdd.disabled = true;
 
-      // 觸發精緻碎紙特效
-      triggerShreddingAnimation(name, text, () => {
-        const now = new Date();
-        const dateString = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-        cards.push({
-          id: Date.now(),
-          name: name,
-          text: text,
-          date: dateString
-        });
-
-        saveAndRefresh();
+      if (isStudentMode) {
         gratitudeInput.value = '';
-        studentNameInput.value = '';
+        showInlineToast('warn', '正在粉碎並傳送至大屏淨化槽...');
+        sendReliablePurify({
+          type: 'submit_purify',
+          studentId,
+          name,
+          text
+        });
+        triggerShreddingAnimation(name, text, () => {
+          playPurificationBell();
+          startConfetti();
+          btnAdd.disabled = false;
+        });
+      } else {
+        triggerShreddingAnimation(name, text, () => {
+          cards.push({
+            id: Date.now(),
+            name,
+            text,
+            date: formatNowString(),
+            source: 'local'
+          });
 
-        // 碎紙結束瞬間，鳴響淨化風鈴，發放能量粒子
-        playPurificationBell();
-        startConfetti();
-
-        // 重啟按鈕
-        btnAdd.disabled = false;
-      });
+          saveAndRefresh();
+          gratitudeInput.value = '';
+          studentNameInput.value = '';
+          playPurificationBell();
+          startConfetti();
+          showInlineToast('success', '已徹底粉碎並完成淨化！');
+          btnAdd.disabled = false;
+        });
+      }
     });
 
     gratitudeInput.addEventListener('keypress', (e) => {
       if (e.key === 'Enter') btnAdd.click();
     });
 
-    // ==================== 精緻碎紙過程與吐碎屑動畫控制 ====================
     function triggerShreddingAnimation(name, text, callback) {
-      // 1. 播放碎紙機械聲
       playShredSound();
 
-      // 2. 動態生成「進入」碎紙機的實體紙條
       const slip = document.createElement('div');
       slip.className = 'paper-slip-anim slip-enter-shredder';
       slip.innerHTML = `
@@ -1363,36 +2241,31 @@
       `;
       animStage.appendChild(slip);
 
-      // 3. 在 0.6 秒後 (當紙條快吸到底部時)，吐出碎紙條碎片
       setTimeout(() => {
         const container = document.createElement('div');
         container.className = 'shredded-container';
-        
-        // 生成 6 條碎紙條
         for (let i = 0; i < 6; i++) {
           const strip = document.createElement('div');
           strip.className = 'shred-strip';
           container.appendChild(strip);
         }
         animStage.appendChild(container);
-
-        // 動畫完畢後移除碎屑容器
-        setTimeout(() => {
-          container.remove();
-        }, 2200);
+        setTimeout(() => { container.remove(); }, 2200);
       }, 600);
 
-      // 4. 等待吸入動畫與物理碎屑飄落大致完成後，回傳 Callback 並移除輸入紙條
       setTimeout(() => {
         slip.remove();
-        callback();
+        if (callback) callback();
       }, 1500);
     }
 
-    // 點擊淨化艙，隨機抽出卡片
     jarClick.addEventListener('click', () => {
+      if (isStudentMode) {
+        showInlineToast('success', '你寫下的煩躁已送入大屏碎紙機徹底粉碎！');
+        return;
+      }
       if (cards.length === 0) {
-        alert("淨化艙目前是空的，快將你的煩躁與委屈投入粉碎吧！");
+        showInlineToast('warn', '淨化槽目前是空的，快將煩躁與委屈投入粉碎吧！');
         return;
       }
       drawCard();
@@ -1421,38 +2294,47 @@
       document.getElementById(modalId).style.display = 'none';
     }
 
+    // ==================== 管理與編輯淨化日誌 ====================
     function openManageModal() {
+      clearAllArmed = false;
+      deleteArmedId = null;
+      document.getElementById('btn-clear-all').textContent = '全部徹底燒毀';
+      renderManageList();
+      document.getElementById('manage-modal').style.display = 'flex';
+    }
+
+    function renderManageList() {
       const listContainer = document.getElementById('manage-list');
       listContainer.innerHTML = '';
 
       if (cards.length === 0) {
-        listContainer.innerHTML = '<div style="text-align: center; color: #a0aec0; padding: 25px;">沒有残留的負能量。你的心靈目前很純淨！</div>';
-      } else {
-        [...cards].reverse().forEach(card => {
-          const item = document.createElement('div');
-          item.className = 'card-item';
-          item.innerHTML = `
-            <div class="card-item-content">
-              <div class="card-item-header">
-                <span class="card-item-name"><i class="fa-solid fa-tags"></i> ${escapeHtml(card.name || '匿名')}</span>
-              </div>
-              <div class="card-item-text">${escapeHtml(card.text)}</div>
-              <div class="card-item-date"><i class="fa-regular fa-clock"></i> ${card.date}</div>
-            </div>
-            <div class="card-item-actions">
-              <button class="btn-edit-item" onclick="openEditModal(${card.id})" title="修改這張情緒">
-                <i class="fa-solid fa-pen"></i>
-              </button>
-              <button class="btn-delete" onclick="deleteCard(${card.id})" title="焚毀這張情緒">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            </div>
-          `;
-          listContainer.appendChild(item);
-        });
+        listContainer.innerHTML = '<div style="text-align: center; color: #a0aec0; padding: 25px;">沒有殘留的負能量，你的心靈目前很純淨！</div>';
+        return;
       }
 
-      document.getElementById('manage-modal').style.display = 'flex';
+      [...cards].reverse().forEach(card => {
+        const isArmed = deleteArmedId === card.id;
+        const item = document.createElement('div');
+        item.className = 'card-item';
+        item.innerHTML = `
+          <div class="card-item-content">
+            <div class="card-item-header">
+              <span class="card-item-name"><i class="fa-solid fa-tags"></i> ${escapeHtml(card.name || '匿名')}</span>
+            </div>
+            <div class="card-item-text">${escapeHtml(card.text)}</div>
+            <div class="card-item-date"><i class="fa-regular fa-clock"></i> ${escapeHtml(card.date)}</div>
+          </div>
+          <div class="card-item-actions">
+            <button type="button" class="btn-edit-item" onclick="openEditModal(${card.id})" title="修改這張情緒">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button type="button" class="btn-delete" onclick="deleteCard(${card.id})" title="${isArmed ? '再點一次確認焚毀' : '焚毀這張情緒'}">
+              ${isArmed ? '<i class="fa-solid fa-circle-exclamation"></i>' : '<i class="fa-solid fa-trash-can"></i>'}
+            </button>
+          </div>
+        `;
+        listContainer.appendChild(item);
+      });
     }
 
     function openEditModal(id) {
@@ -1460,9 +2342,9 @@
       if (!card) return;
 
       editingCardId = id;
+      document.getElementById('edit-toast').classList.remove('show');
       document.getElementById('edit-name').value = card.name === "匿名" ? "" : card.name;
       document.getElementById('edit-text').value = card.text;
-
       document.getElementById('edit-modal').style.display = 'flex';
     }
 
@@ -1471,7 +2353,9 @@
       const text = document.getElementById('edit-text').value.trim();
 
       if (!text) {
-        alert("情緒說明不能為空白唷！");
+        const toast = document.getElementById('edit-toast');
+        document.getElementById('edit-toast-text').textContent = '情緒說明不能為空白唷！';
+        toast.className = 'inline-toast show warn';
         return;
       }
 
@@ -1479,61 +2363,77 @@
       if (cardIndex !== -1) {
         cards[cardIndex].name = name;
         cards[cardIndex].text = text;
-        
         saveAndRefresh();
         closeModal('edit-modal');
-        playPurificationBell(); 
-        openManageModal(); 
+        playPurificationBell();
+        renderManageList();
       }
     }
 
     function deleteCard(id) {
-      if (confirm("確定要將這張情緒殘骸「徹底焚毀」嗎？")) {
-        cards = cards.filter(card => card.id !== id);
-        saveAndRefresh();
-        openManageModal();
+      if (deleteArmedId !== id) {
+        deleteArmedId = id;
+        clearTimeout(deleteArmedTimer);
+        deleteArmedTimer = setTimeout(() => {
+          deleteArmedId = null;
+          if (document.getElementById('manage-modal').style.display === 'flex') renderManageList();
+        }, 2500);
+        renderManageList();
+        return;
       }
+      deleteArmedId = null;
+      clearTimeout(deleteArmedTimer);
+      cards = cards.filter(card => card.id !== id);
+      scanReceivedCount = cards.filter(c => c.source === 'scan').length;
+      updateHostScanMetrics();
+      saveAndRefresh();
+      renderManageList();
     }
 
     function clearAllCards() {
-      if (confirm("確定要徹底燒毀「所有」負能量卡片嗎？此動作將不留任何歷史，無法復原！")) {
-        cards = [];
-        saveAndRefresh();
-        openManageModal();
+      const clearBtn = document.getElementById('btn-clear-all');
+      if (!clearAllArmed) {
+        clearAllArmed = true;
+        clearBtn.textContent = '再點一次確認燒毀';
+        clearTimeout(clearAllTimer);
+        clearAllTimer = setTimeout(() => {
+          clearAllArmed = false;
+          clearBtn.textContent = '全部徹底燒毀';
+        }, 3000);
+        return;
       }
+      clearAllArmed = false;
+      clearTimeout(clearAllTimer);
+      clearBtn.textContent = '全部徹底燒毀';
+      cards = [];
+      scanReceivedCount = 0;
+      updateHostScanMetrics();
+      saveAndRefresh();
+      renderManageList();
     }
 
     function escapeHtml(text) {
-      const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-      };
-      return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+      return String(text).replace(/[&<>"']/g, m => map[m]);
     }
 
-    // ==================== Excel 匯入與匯出 ====================
-
+    // ==================== Excel & JSON 一鍵匯入匯出 ====================
     function exportToExcel() {
       if (cards.length === 0) {
-        alert("日誌是空的，快去粉碎不開心的事吧！");
+        showInlineToast('warn', '日誌是空的，快去粉碎不開心的事吧！');
         return;
       }
-      
       const excelData = cards.map((card, index) => ({
         "編號": index + 1,
         "情緒來源": card.name || "匿名",
         "負能量說明": card.text,
         "時間": card.date
       }));
-
       const worksheet = XLSX.utils.json_to_sheet(excelData);
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "淨化日誌");
-      
-      XLSX.writeFile(workbook, `情緒淨化日誌_${new Date().toISOString().slice(0,10)}.xlsx`);
+      XLSX.writeFile(workbook, `情緒淨化日誌_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showInlineToast('success', '已匯出 Excel 淨化日誌！');
     }
 
     function triggerImport() {
@@ -1557,14 +2457,15 @@
           jsonData.forEach(row => {
             const name = row["情緒來源"] || row["感恩人姓名"] || row["姓名"] || "匿名";
             const text = row["負能量說明"] || row["感恩說明"] || row["內容"] || Object.values(row)[2] || Object.values(row)[1];
-            const date = row["時間"] || row["日期"] || new Date().toLocaleDateString();
+            const date = row["時間"] || row["日期"] || formatNowString();
 
             if (text && typeof text === 'string' && text.trim() !== '') {
               cards.push({
                 id: Date.now() + importCount,
-                name: String(name).trim(),
-                text: String(text).trim(),
-                date: String(date)
+                name: String(name).trim().slice(0, 15),
+                text: String(text).trim().slice(0, 150),
+                date: String(date),
+                source: 'import'
               });
               importCount++;
             }
@@ -1572,21 +2473,91 @@
 
           if (importCount > 0) {
             saveAndRefresh();
-            alert(`成功導入 ${importCount} 條歷史紀錄！`);
+            showInlineToast('success', `成功匯入 ${importCount} 筆歷史紀錄！`);
           } else {
-            alert("未偵測到有效的欄位資訊。請確定首行包含「情緒來源」與「負能量說明」等標題。");
+            showInlineToast('warn', '未偵測到有效的欄位資訊，請確認包含「情緒來源」與「負能量說明」。');
           }
         } catch (error) {
-          console.error(error);
-          alert("檔案解析失敗，請確認是否為格式正確的 Excel 檔案 (.xlsx)");
+          showInlineToast('error', '檔案解析失敗，請確認是否為格式正確的 Excel 檔案 (.xlsx)');
         }
       };
       reader.readAsArrayBuffer(file);
       event.target.value = '';
     }
 
-    // ==================== 吉祥物處理 (拖曳 & 備用圖樣) ====================
+    function exportToJson() {
+      if (cards.length === 0) {
+        showInlineToast('warn', '日誌是空的，沒有可匯出的資料！');
+        return;
+      }
+      const payload = {
+        app: '情緒抒發桶｜PurifySpace',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        cards: cards
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `情緒淨化日誌_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showInlineToast('success', '已匯出 JSON 淨化日誌！');
+    }
 
+    function triggerJsonImport() {
+      const input = document.getElementById('json-file-input');
+      input.value = '';
+      input.click();
+    }
+
+    function importFromJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.cards) ? parsed.cards : null);
+          if (!list) throw new Error('格式錯誤');
+
+          let importedCount = 0;
+          list.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const text = String(item.text || '').trim().slice(0, 150);
+            if (!text) return;
+            cards.push({
+              id: item.id || (Date.now() + idx),
+              msgId: item.msgId || null,
+              name: String(item.name || '').trim().slice(0, 15) || '匿名',
+              text,
+              date: String(item.date || formatNowString()),
+              source: item.source || 'import'
+            });
+            importedCount++;
+          });
+
+          if (importedCount === 0) {
+            showInlineToast('warn', 'JSON 檔案內沒有可匯入的紀錄。');
+            return;
+          }
+
+          scanReceivedCount = cards.filter(c => c.source === 'scan').length;
+          updateHostScanMetrics();
+          saveAndRefresh();
+          showInlineToast('success', `已成功匯入 ${importedCount} 筆淨化紀錄！`);
+        } catch (err) {
+          showInlineToast('error', 'JSON 匯入失敗，請確認檔案格式是否正確。');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // ==================== 吉祥物處理 (拖曳 & 備用圖樣) ====================
     function handleMascotError(img) {
       img.style.display = 'none';
       const container = img.parentElement;
@@ -1600,8 +2571,7 @@
 
     const mascot = document.getElementById('mascot');
     let isDragging = false;
-    let startX, startY;
-    let initialLeft, initialTop;
+    let startX, startY, initialLeft, initialTop;
 
     mascot.addEventListener('mousedown', dragStart);
     document.addEventListener('mousemove', dragMove);
@@ -1613,63 +2583,39 @@
 
     function dragStart(e) {
       isDragging = true;
-      getAudioContext(); 
-      
+      getAudioContext();
       const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
       const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
-      
       const rect = mascot.getBoundingClientRect();
       startX = clientX;
       startY = clientY;
       initialLeft = rect.left;
       initialTop = rect.top;
-      
       mascot.style.left = `${initialLeft}px`;
       mascot.style.top = `${initialTop}px`;
       mascot.style.bottom = 'auto';
       mascot.style.right = 'auto';
       mascot.style.position = 'fixed';
-      
-      if (e.type === 'touchstart') {
-        e.preventDefault();
-      }
+      if (e.type === 'touchstart') e.preventDefault();
     }
 
     function dragMove(e) {
       if (!isDragging) return;
-      
       const clientX = e.type.startsWith('touch') ? e.touches[0].clientX : e.clientX;
       const clientY = e.type.startsWith('touch') ? e.touches[0].clientY : e.clientY;
-      
-      const dx = clientX - startX;
-      const dy = clientY - startY;
-      
-      let newLeft = initialLeft + dx;
-      let newTop = initialTop + dy;
-      
       const rect = mascot.getBoundingClientRect();
       const maxX = window.innerWidth - rect.width;
       const maxY = window.innerHeight - rect.height;
-      
-      newLeft = Math.max(0, Math.min(newLeft, maxX));
-      newTop = Math.max(0, Math.min(newTop, maxY));
-      
+      const newLeft = Math.max(0, Math.min(initialLeft + (clientX - startX), maxX));
+      const newTop = Math.max(0, Math.min(initialTop + (clientY - startY), maxY));
       mascot.style.left = `${newLeft}px`;
       mascot.style.top = `${newTop}px`;
-      
-      if (e.type === 'touchmove') {
-        e.preventDefault();
-      }
+      if (e.type === 'touchmove') e.preventDefault();
     }
 
     function dragEnd() {
       isDragging = false;
     }
-
-    // 網頁載入完成後初始化漂浮背景
-    window.addEventListener('DOMContentLoaded', () => {
-      createFloatingBackground();
-    });
   </script>
 </body>
 </html>
